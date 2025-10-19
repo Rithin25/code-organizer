@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Code Organizer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .register-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .register-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            max-width: 450px;
+            width: 100%;
+        }
+
+        .register-title {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .username-input {
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+        .form-control {
+            border-radius: 10px;
+            padding: 12px 15px;
+            border: 2px solid #e1e1e1;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+
+        .validation-message {
+            font-size: 12px;
+            margin-top: 5px;
+            font-weight: 500;
+        }
+
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+        .checking { color: #ffc107; }
+
+        .username-unavailable {
+            border-color: #dc3545 !important;
+            background-color: #fff5f5;
+        }
+
+        .username-available {
+            border-color: #28a745 !important;
+            background-color: #f8fff8;
+        }
+
+        .google-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 12px 20px;
+            background: #fff;
+            border: 2px solid #e1e1e1;
+            border-radius: 10px;
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .google-btn:hover:not(.disabled) {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            color: #333;
+            text-decoration: none;
+        }
+
+        .google-btn.disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .google-btn img {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .login-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .login-link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .login-link a:hover {
+            text-decoration: underline;
+        }
+
+        .username-requirements {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+<div class="register-container">
+    <div class="register-card">
+        <h2 class="register-title">Create Your Account</h2>
+
+        <form id="registration-form">
+            <div class="username-input">
+                <label for="username" class="form-label">Username</label>
+                <input type="text"
+                       id="username"
+                       name="username"
+                       class="form-control"
+                       placeholder="Choose a unique username"
+                       minlength="3"
+                       maxlength="20"
+                       pattern="^[a-zA-Z0-9_]+$"
+                       required>
+                <div class="username-requirements">3-20 characters, letters, numbers and underscores only</div>
+                <div id="username-validation" class="validation-message"></div>
+            </div>
+
+            <div class="oauth-section">
+                <p class="text-center mb-3">Continue with Google to complete registration:</p>
+                <a href="/oauth2/authorization/google"
+                   id="google-login-btn"
+                   class="google-btn disabled"
+                   onclick="return validateBeforeOAuth()">
+                    <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google">
+                    Continue with Google
+                </a>
+            </div>
+        </form>
+
+        <div th:if="${errorMsg}" class="error-message">
+            <p th:text="${errorMsg}"></p>
+        </div>
+
+        <!-- Show specific error messages -->
+        <div th:if="${param.error}" class="error-message">
+            <p th:if="${param.error[0] == 'username_taken'}">
+                The username you selected is no longer available. Please choose a different username.
+            </p>
+            <p th:if="${param.error[0] == 'missing_username'}">
+                Username information was lost during registration. Please try again.
+            </p>
+            <p th:if="${param.error[0] == 'already_registered'}">
+                This Google account is already registered. Please <a href="/login">sign in</a> instead.
+            </p>
+            <p th:if="${param.error[0] == 'registration_failed'}">
+                Registration failed. Please try again.
+            </p>
+        </div>
+
+        <div class="login-link">
+            <p>Already have an account? <a href="/login">Sign in here</a></p>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let usernameAvailable = false;
+    let checkTimeout;
+
+    // Check if we returned from an error and restore username
+    $(document).ready(function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('error') === 'username_taken' && localStorage.getItem('lastTriedUsername')) {
+            $('#username').val(localStorage.getItem('lastTriedUsername'));
+            $('#username').trigger('input');
+        }
+    });
+
+    $('#username').on('input', function() {
+        const username = $(this).val().trim();
+        const validationDiv = $('#username-validation');
+
+        // Clear previous timeout
+        clearTimeout(checkTimeout);
+
+        if (username.length === 0) {
+            validationDiv.html('');
+            $(this).removeClass('username-available username-unavailable');
+            usernameAvailable = false;
+            updateGoogleButton();
+            return;
+        }
+
+        if (username.length < 3) {
+            validationDiv.html('<span class="error">Username must be at least 3 characters</span>');
+            $(this).removeClass('username-available').addClass('username-unavailable');
+            usernameAvailable = false;
+            updateGoogleButton();
+            return;
+        }
+
+        if (username.length > 20) {
+            validationDiv.html('<span class="error">Username must be less than 20 characters</span>');
+            $(this).removeClass('username-available').addClass('username-unavailable');
+            usernameAvailable = false;
+            updateGoogleButton();
+            return;
+        }
+
+        if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+            validationDiv.html('<span class="error">Username can only contain letters, numbers, and underscores</span>');
+            $(this).removeClass('username-available').addClass('username-unavailable');
+            usernameAvailable = false;
+            updateGoogleButton();
+            return;
+        }
+
+        // Show checking message
+        validationDiv.html('<span class="checking">Checking availability...</span>');
+        $(this).removeClass('username-available username-unavailable');
+
+        // Debounce the AJAX call
+        checkTimeout = setTimeout(() => {
+            checkUsernameAvailability(username);
+        }, 500);
+    });
+
+    function checkUsernameAvailability(username) {
+        $.ajax({
+            url: '/api/check-username',
+            type: 'GET',
+            data: { username: username },
+            success: function(response) {
+                const validationDiv = $('#username-validation');
+                const inputField = $('#username');
+
+                if (response.available) {
+                    validationDiv.html('<span class="success">✓ Username is available!</span>');
+                    inputField.removeClass('username-unavailable').addClass('username-available');
+                    usernameAvailable = true;
+                } else {
+                    validationDiv.html('<span class="error">✗ Username is already taken</span>');
+                    inputField.removeClass('username-available').addClass('username-unavailable');
+                    usernameAvailable = false;
+                }
+                updateGoogleButton();
+            },
+            error: function() {
+                $('#username-validation').html('<span class="error">Error checking username. Please try again.</span>');
+                $('#username').removeClass('username-available').addClass('username-unavailable');
+                usernameAvailable = false;
+                updateGoogleButton();
+            }
+        });
+    }
+
+    function updateGoogleButton() {
+        const googleBtn = $('#google-login-btn');
+        if (usernameAvailable) {
+            googleBtn.removeClass('disabled');
+        } else {
+            googleBtn.addClass('disabled');
+        }
+    }
+
+    function validateBeforeOAuth() {
+        if (!usernameAvailable) {
+            alert('Please choose an available username before continuing with Google login.');
+            return false;
+        }
+
+        const username = $('#username').val();
+
+        // Store in multiple places to prevent loss
+        localStorage.setItem('pendingUsername', username);
+        localStorage.setItem('lastTriedUsername', username);
+        sessionStorage.setItem('pendingUsername', username);
+
+        // Store username in server session with better error handling
+        let sessionStored = false;
+        $.ajax({
+            url: '/api/set-pending-username',
+            type: 'POST',
+            data: { username: username },
+            async: false,
+            success: function(response) {
+                console.log('Username stored in session successfully');
+                sessionStored = true;
+            },
+            error: function(xhr) {
+                console.error('Error storing username in session:', xhr.responseText);
+                alert('Error preparing registration. Please try again.');
+                sessionStored = false;
+            }
+        });
+
+        if (!sessionStored) {
+            return false;
+        }
+
+        // Update OAuth URL to include username as backup parameter
+        const baseOAuthUrl = '/oauth2/authorization/google';
+        const oauthUrlWithParam = baseOAuthUrl + '?state=' + encodeURIComponent(JSON.stringify({
+            pendingUsername: username,
+            timestamp: Date.now()
+        }));
+
+        // Update the href dynamically
+        $('#google-login-btn').attr('href', oauthUrlWithParam);
+
+        return true;
+    }
+</script>
+</body>
+</html>

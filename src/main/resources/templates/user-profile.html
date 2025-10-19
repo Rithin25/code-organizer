@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.1/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-F3w7mX95PdgyTmZZMECAngseQB83DfGTowi0iMjiWaeVhAn4FJkqJByhZMI3AhiU" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.1/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-/bQdsTh/da6pkI1MST/rWKFNjaCP5gBSY4sEBT38Q/9RBh9AH40zEOg7Hlq2THRZ"
+            crossorigin="anonymous"></script>
+    <script src="https://kit.fontawesome.com/fb636de2b6.js" crossorigin="anonymous"></script>
+
+    <!-- CSRF Meta Tags for AJAX -->
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+
+    <link rel="stylesheet" th:href="@{/css/questions.css}">
+    <title th:text="${'Code Organizer - @' + profileUser.username}">Code Organizer - User Profile</title>
+</head>
+
+<body>
+
+<!-- Navigation Bar -->
+<nav class="navbar navbar-expand-lg navbar-light bg-white">
+    <div class="container-fluid">
+        <a class="navbar-brand logo" href="/questions">Code Organizer</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse menu-bar" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item notification">
+                    <button class="btn" type="button">
+                        <i class="far fa-bell"></i>
+                    </button>
+                </li>
+                <li class="nav-item dropdown">
+                    <button class="btn" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span><i class="far fa-user"></i> <span th:text="${currentUser != null ? currentUser.username : 'Guest'}">Username</span></span>
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                        <li>
+                            <a class="dropdown-item" href="/profile">
+                                <span><i class="fas fa-user-graduate"></i></span> &nbsp; Profile
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2" href="/questions">
+                                <i class="fas fa-home"></i> <span>Home</span>
+                            </a>
+                        </li>
+                        <li>
+                            <!-- Spring Security requires POST logout with CSRF token -->
+                            <form id="logoutForm" th:action="@{/logout}" method="post" style="display: none;">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            </form>
+                            <a class="dropdown-item d-flex align-items-center gap-2" href="#" onclick="document.getElementById('logoutForm').submit();">
+                                <i class="fas fa-sign-out-alt"></i> <span>Sign out</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<hr class="seperator">
+
+<!-- Toast Container for Notifications -->
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 11;"></div>
+
+<div class="container-fluid" style="padding-top:30px;">
+    <div class="row">
+        <!-- Main Content -->
+        <div class="col-12">
+            <!-- User Profile Section -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-2 text-center">
+                            <!-- Profile Picture -->
+                            <div class="profile-picture-container">
+                                <img th:if="${profileUser.profilePictureUrl != null && !profileUser.profilePictureUrl.isEmpty()}"
+                                     th:src="@{'/profile-pics/' + ${profileUser.profilePictureUrl}}"
+                                     alt="Profile Picture"
+                                     class="profile-picture">
+                                <div th:unless="${profileUser.profilePictureUrl != null && !profileUser.profilePictureUrl.isEmpty()}"
+                                     class="profile-picture-placeholder">
+                                    <i class="fas fa-user fa-3x"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h2 class="mb-2">
+                                <i class="fas fa-user-circle text-primary"></i>
+                                <span th:text="'@' + ${profileUser.username}">@username</span>
+                            </h2>
+                            <div class="user-info">
+                                <p class="mb-1 text-muted">
+                                    <i class="fas fa-envelope"></i>
+                                    <span th:text="${profileUser.email}">user@example.com</span>
+                                </p>
+                                <p th:if="${profileUser.phone != null && !profileUser.phone.isEmpty()}" class="mb-1 text-muted">
+                                    <i class="fas fa-phone"></i>
+                                    <span th:text="${profileUser.phone}">Phone</span>
+                                </p>
+                                <p th:if="${profileUser.dob != null}" class="mb-1 text-muted">
+                                    <i class="fas fa-birthday-cake"></i>
+                                    Born on <span th:text="${#temporals.format(profileUser.dob, 'MMMM dd, yyyy')}">Date</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="row text-center">
+                                <div class="col-6">
+                                    <div class="stat-item">
+                                        <span class="stat-number" th:text="${allPublicQuestionsCount ?: 0}">0</span>
+                                        <span class="stat-label">Public Questions</span>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="stat-item">
+                                        <span class="stat-number" th:text="${solutionCount ?: 0}">0</span>
+                                        <span class="stat-label">Solutions</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <a href="/questions" class="btn btn-outline-primary">
+                                <i class="fas fa-arrow-left"></i> Back to Home
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search and Filter Section -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form id="searchForm" method="get" th:action="@{'/users/' + ${profileUser.username}}">
+                        <div class="row g-3">
+                            <!-- Search Input -->
+                            <div class="col-md-4">
+                                <label for="searchInput" class="form-label">Search Questions</label>
+                                <input type="text" id="searchInput" name="search" class="form-control search-bar"
+                                       th:value="${currentSearch ?: ''}" placeholder="Enter question title...">
+                            </div>
+
+                            <!-- Difficulty Filter -->
+                            <div class="col-md-3">
+                                <label for="difficultyFilter" class="form-label">Difficulty</label>
+                                <select id="difficultyFilter" name="difficulty" class="form-select">
+                                    <option value="">All Difficulties</option>
+                                    <option value="1" th:selected="${currentDifficulty != null && currentDifficulty == 1}">1 - Easy</option>
+                                    <option value="2" th:selected="${currentDifficulty != null && currentDifficulty == 2}">2 - Medium</option>
+                                    <option value="3" th:selected="${currentDifficulty != null && currentDifficulty == 3}">3 - Hard</option>
+                                    <option value="4" th:selected="${currentDifficulty != null && currentDifficulty == 4}">4 - Expert</option>
+                                    <option value="5" th:selected="${currentDifficulty != null && currentDifficulty == 5}">5 - Master</option>
+                                </select>
+                            </div>
+
+                            <!-- Topic Filter -->
+                            <div class="col-md-3" th:if="${availableTopics != null && !availableTopics.isEmpty()}">
+                                <label class="form-label">Topics</label>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary dropdown-toggle w-100" type="button"
+                                            data-bs-toggle="dropdown" aria-expanded="false" id="topicDropdownBtn">
+                                        Select Topics
+                                    </button>
+                                    <div class="dropdown-menu w-100 p-3" style="max-height: 300px; overflow-y: auto;">
+                                        <div class="row">
+                                            <div th:each="topic, iterStat : ${availableTopics}" class="col-6 mb-1">
+                                                <div class="form-check form-check-sm">
+                                                    <input class="form-check-input topic-checkbox" type="checkbox"
+                                                           th:id="'topicFilter' + ${iterStat.index}"
+                                                           name="topics"
+                                                           th:value="${topic}"
+                                                           th:checked="${currentTopics != null && currentTopics.contains(topic)}">
+                                                    <label class="form-check-label small"
+                                                           th:for="'topicFilter' + ${iterStat.index}"
+                                                           th:text="${topic}">Topic</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="col-md-2">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-search"></i> Search
+                                    </button>
+                                    <a th:href="@{'/users/' + ${profileUser.username}}" class="btn btn-outline-secondary btn-sm">
+                                        <i class="fas fa-times"></i> Clear
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Public Questions Header -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">
+                    <span th:text="'@' + ${profileUser.username} + '\'s Public Questions'">Public Questions</span>
+                    <span class="badge bg-primary" th:text="${publicQuestions != null ? publicQuestions.size() : 0}">0</span>
+                    <span th:if="${currentSearch != null || currentDifficulty != null || (currentTopics != null && !currentTopics.isEmpty())}"
+                          class="badge bg-secondary ms-2"
+                          th:text="'of ' + ${allPublicQuestionsCount ?: 0} + ' total'">of 0 total</span>
+                </h4>
+            </div>
+
+            <!-- Questions Table -->
+            <div class="card">
+                <!-- Table with Questions -->
+                <div th:if="${publicQuestions != null && !publicQuestions.isEmpty()}" class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th scope="col" style="width: 50px;">#</th>
+                            <th scope="col">Question</th>
+                            <th scope="col" style="width: 100px;">Difficulty</th>
+                            <th scope="col" style="width: 200px;">Topics</th>
+                            <th scope="col" style="width: 80px;">Link</th>
+                            <th scope="col" style="width: 100px;">Solution</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="question, iterStat : ${publicQuestions}">
+                            <td class="text-center" th:text="${iterStat.count}">1</td>
+                            <td>
+                                <div class="question-title" th:text="${question.title ?: 'Untitled'}">Sample Question</div>
+                                <small class="text-muted" th:if="${question.questionUrl != null && !question.questionUrl.isEmpty()}"
+                                       th:text="${#strings.abbreviate(question.questionUrl, 50)}">URL</small>
+                            </td>
+                            <td class="text-center">
+                                <span th:if="${question.difficulty == 1}" class="badge bg-success">Easy</span>
+                                <span th:if="${question.difficulty == 2}" class="badge bg-warning text-dark">Medium</span>
+                                <span th:if="${question.difficulty == 3}" class="badge bg-danger">Hard</span>
+                                <span th:if="${question.difficulty == 4}" class="badge bg-dark">Expert</span>
+                                <span th:if="${question.difficulty == 5}" class="badge" style="background-color: purple; color: white;">Master</span>
+                                <span th:unless="${question.difficulty != null && question.difficulty >= 1 && question.difficulty <= 5}" class="badge bg-secondary">Unknown</span>
+                            </td>
+                            <td>
+                                <div class="topics-display">
+                                    <span th:if="${question.topics != null && !question.topics.isEmpty()}"
+                                          th:each="topic : ${question.topics}"
+                                          class="badge bg-light text-dark me-1 mb-1"
+                                          th:text="${topic}">Topic</span>
+                                    <span th:if="${question.topics == null || question.topics.isEmpty()}"
+                                          class="text-muted small">No topics</span>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <a th:if="${question.questionUrl != null && !question.questionUrl.isEmpty()}"
+                                   th:href="${question.questionUrl}"
+                                   target="_blank"
+                                   class="btn btn-sm btn-outline-info"
+                                   title="Open Question">
+                                    <i class="fas fa-external-link-alt"></i>
+                                </a>
+                                <span th:unless="${question.questionUrl != null && !question.questionUrl.isEmpty()}"
+                                      class="text-muted">-</span>
+                            </td>
+                            <td class="text-center">
+                                <a th:href="@{'/solution/' + ${question.id}}"
+                                   class="btn btn-sm btn-outline-success"
+                                   title="View Solution">
+                                    <i class="fas fa-code"></i> Solution
+                                </a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div th:if="${publicQuestions == null || publicQuestions.isEmpty()}" class="text-center py-5">
+                    <i class="fas fa-question-circle fa-3x text-muted mb-3"></i>
+                    <h4 class="text-muted">No public questions found</h4>
+                    <p class="text-muted" th:if="${currentSearch != null || currentDifficulty != null || (currentTopics != null && !currentTopics.isEmpty())}">
+                        Try adjusting your search filters or <a th:href="@{'/users/' + ${profileUser.username}}">clear all filters</a>.
+                    </p>
+                    <p class="text-muted" th:unless="${currentSearch != null || currentDifficulty != null || (currentTopics != null && !currentTopics.isEmpty())}">
+                        <span th:text="'@' + ${profileUser.username}">This user</span> hasn't shared any public questions yet.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Difficulty Distribution - UPDATED WITH ALL 5 DIFFICULTY LEVELS -->
+            <div class="row mt-4" th:if="${allPublicQuestions != null && !allPublicQuestions.isEmpty()}">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-chart-bar"></i> Question Statistics</h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- UPDATED: Now showing ALL 5 difficulty levels in a responsive grid -->
+                            <div class="row text-center">
+                                <div class="col-md-6 col-4 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-success"
+                                              th:text="${difficultyBreakdown != null && difficultyBreakdown.containsKey(1) ? difficultyBreakdown.get(1) : 0}">0</span>
+                                        <small class="d-block">Easy</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-4 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-warning"
+                                              th:text="${difficultyBreakdown != null && difficultyBreakdown.containsKey(2) ? difficultyBreakdown.get(2) : 0}">0</span>
+                                        <small class="d-block">Medium</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-4 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-danger"
+                                              th:text="${difficultyBreakdown != null && difficultyBreakdown.containsKey(3) ? difficultyBreakdown.get(3) : 0}">0</span>
+                                        <small class="d-block">Hard</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-6 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-dark"
+                                              th:text="${difficultyBreakdown != null && difficultyBreakdown.containsKey(4) ? difficultyBreakdown.get(4) : 0}">0</span>
+                                        <small class="d-block">Expert</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-6 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge" style="background-color: purple; color: white;"
+                                              th:text="${difficultyBreakdown != null && difficultyBreakdown.containsKey(5) ? difficultyBreakdown.get(5) : 0}">0</span>
+                                        <small class="d-block">Master</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-tags"></i> Popular Topics</h5>
+                        </div>
+                        <div class="card-body">
+                            <div th:if="${popularTopics != null && !popularTopics.isEmpty()}">
+                                <span th:each="topic : ${popularTopics}"
+                                      class="badge bg-light text-dark me-1 mb-1"
+                                      th:text="${topic}">Topic</span>
+                            </div>
+                            <p th:if="${popularTopics == null || popularTopics.isEmpty()}" class="text-muted small mb-0">
+                                No topics specified in questions
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript -->
+<script>
+    // Update topic dropdown button text
+    function updateTopicDropdownText() {
+        const selectedTopics = document.querySelectorAll('.topic-checkbox:checked');
+        const dropdownBtn = document.getElementById('topicDropdownBtn');
+
+        if (dropdownBtn && selectedTopics) {
+            if (selectedTopics.length === 0) {
+                dropdownBtn.textContent = 'Select Topics';
+            } else if (selectedTopics.length === 1) {
+                dropdownBtn.textContent = selectedTopics[0].nextElementSibling.textContent;
+            } else {
+                dropdownBtn.textContent = selectedTopics.length + ' topics selected';
+            }
+        }
+    }
+
+    // Initialize functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        // Update topic dropdown text on page load
+        updateTopicDropdownText();
+
+        // Add event listeners to topic checkboxes
+        const topicCheckboxes = document.querySelectorAll('.topic-checkbox');
+        if (topicCheckboxes) {
+            topicCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', updateTopicDropdownText);
+            });
+        }
+
+        // Prevent dropdown from closing when clicking inside
+        const dropdownMenus = document.querySelectorAll('.dropdown-menu');
+        if (dropdownMenus) {
+            dropdownMenus.forEach(menu => {
+                menu.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                });
+            });
+        }
+    });
+</script>
+
+</body>
+</html>

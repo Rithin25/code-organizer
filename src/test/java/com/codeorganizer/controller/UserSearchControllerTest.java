@@ -1,0 +1,87 @@
+package com.codeorganizer.controller;
+
+import com.codeorganizer.config.TestConfig;
+import com.codeorganizer.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(UserSearchController.class)
+@Import(TestConfig.class)
+class UserSearchControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private UserService userService;
+
+    private com.codeorganizer.entity.User user1, user2;
+
+    @BeforeEach
+    void setUp() {
+        user1 = new com.codeorganizer.entity.User();
+        user1.setId(1L);
+        user1.setUsername("testuser1");
+        user1.setEmail("test1@example.com");
+
+        user2 = new com.codeorganizer.entity.User();
+        user2.setId(2L);
+        user2.setUsername("testuser2");
+        user2.setEmail("test2@example.com");
+    }
+
+    @Test
+    void searchUsers_Success() throws Exception {
+        when(userService.searchUsers(eq("test"), any(PageRequest.class)))
+                .thenReturn(Arrays.asList(user1, user2));
+
+        mockMvc.perform(get("/api/search/users")
+                        .param("q", "test")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].username").value("testuser1"))
+                .andExpect(jsonPath("$[1].username").value("testuser2"));
+    }
+
+    @Test
+    void searchUsers_NoResults() throws Exception {
+        when(userService.searchUsers(eq("nonexistent"), any(PageRequest.class)))
+                .thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/api/search/users")
+                        .param("q", "nonexistent")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void searchUsers_DefaultLimit() throws Exception {
+        when(userService.searchUsers(eq("test"), any(PageRequest.class)))
+                .thenReturn(Arrays.asList(user1));
+
+        mockMvc.perform(get("/api/search/users")
+                        .param("q", "test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+}

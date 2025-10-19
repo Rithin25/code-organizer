@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.1/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-F3w7mX95PdgyTmZZMECAngseQB83DfGTowi0iMjiWaeVhAn4FJkqJByhZMI3AhiU" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.1/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-/bQdsTh/da6pkI1MST/rWKFNjaCP5gBSY4sEBT38Q/9RBh9AH40zEOg7Hlq2THRZ"
+            crossorigin="anonymous"></script>
+    <script src="https://kit.fontawesome.com/fb636de2b6.js" crossorigin="anonymous"></script>
+
+    <!-- CSRF Meta Tags for AJAX -->
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+
+    <link rel="stylesheet" th:href="@{/css/questions.css}">
+    <title>Code Organizer - Questions</title>
+</head>
+
+<body>
+
+<!-- Navigation Bar -->
+<nav class="navbar navbar-expand-lg navbar-light bg-white">
+    <div class="container-fluid">
+        <a class="navbar-brand logo" href="/questions">Code Organizer</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse menu-bar" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item notification">
+                    <button class="btn" type="button">
+                        <i class="far fa-bell"></i>
+                    </button>
+                </li>
+                <li class="nav-item dropdown">
+                    <button class="btn" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span><i class="far fa-user"></i> <span th:text="${user != null ? user.username : 'Guest'}">Username</span></span>
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                        <li>
+                            <a class="dropdown-item" href="/profile">
+                                <span><i class="fas fa-user-graduate"></i></span> &nbsp; Profile
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2" href="/questions">
+                                <i class="fas fa-home"></i> <span>Home</span>
+                            </a>
+                        </li>
+                        <li>
+                            <!-- Spring Security requires POST logout with CSRF token -->
+                            <form id="logoutForm" th:action="@{/logout}" method="post" style="display: none;">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            </form>
+                            <a class="dropdown-item d-flex align-items-center gap-2" href="#" onclick="document.getElementById('logoutForm').submit();">
+                                <i class="fas fa-sign-out-alt"></i> <span>Sign out</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<hr class="seperator">
+
+<!-- Toast Container for Notifications -->
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index: 11;"></div>
+
+<div class="container-fluid" style="padding-top:30px;">
+    <div class="row">
+        <!-- Main Content - Now Full Width -->
+        <div class="col-12">
+            <!-- User Search Section - UPDATED -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h5 class="mb-0">
+                                <i class="fas fa-users"></i> Find Other Users
+                            </h5>
+                            <p class="mb-0 text-muted">Search for other users to view their public questions</p>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="user-search-container position-relative">
+                                <input type="text"
+                                       id="userSearchInput"
+                                       class="form-control"
+                                       placeholder="Search users by username..."
+                                       autocomplete="off">
+                                <div id="userSearchSuggestions" class="user-search-suggestions"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search and Filter Section -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form id="searchForm" method="get" th:action="@{/questions}">
+                        <div class="row g-3">
+                            <!-- Search Input -->
+                            <div class="col-md-4">
+                                <label for="searchInput" class="form-label">Search Questions</label>
+                                <input type="text" id="searchInput" name="search" class="form-control search-bar"
+                                       th:value="${currentSearch ?: ''}" placeholder="Enter question title...">
+                            </div>
+
+                            <!-- Difficulty Filter -->
+                            <div class="col-md-3">
+                                <label for="difficultyFilter" class="form-label">Difficulty</label>
+                                <select id="difficultyFilter" name="difficulty" class="form-select">
+                                    <option value="">All Difficulties</option>
+                                    <option value="1" th:selected="${currentDifficulty != null && currentDifficulty == 1}">1 - Easy</option>
+                                    <option value="2" th:selected="${currentDifficulty != null && currentDifficulty == 2}">2 - Medium</option>
+                                    <option value="3" th:selected="${currentDifficulty != null && currentDifficulty == 3}">3 - Hard</option>
+                                    <option value="4" th:selected="${currentDifficulty != null && currentDifficulty == 4}">4 - Expert</option>
+                                    <option value="5" th:selected="${currentDifficulty != null && currentDifficulty == 5}">5 - Master</option>
+                                </select>
+                            </div>
+
+                            <!-- Topic Filter -->
+                            <div class="col-md-3" th:if="${availableTopics != null && !availableTopics.isEmpty()}">
+                                <label class="form-label">Topics</label>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary dropdown-toggle w-100" type="button"
+                                            data-bs-toggle="dropdown" aria-expanded="false" id="topicDropdownBtn">
+                                        Select Topics
+                                    </button>
+                                    <div class="dropdown-menu w-100 p-3" style="max-height: 300px; overflow-y: auto;">
+                                        <div class="row">
+                                            <div th:each="topic, iterStat : ${availableTopics}" class="col-6 mb-1">
+                                                <div class="form-check form-check-sm">
+                                                    <input class="form-check-input topic-checkbox" type="checkbox"
+                                                           th:id="'topicFilter' + ${iterStat.index}"
+                                                           name="topics"
+                                                           th:value="${topic}"
+                                                           th:checked="${currentTopics != null && currentTopics.contains(topic)}">
+                                                    <label class="form-check-label small"
+                                                           th:for="'topicFilter' + ${iterStat.index}"
+                                                           th:text="${topic}">Topic</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="col-md-2">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-search"></i> Search
+                                    </button>
+                                    <a th:href="@{/questions}" class="btn btn-outline-secondary btn-sm">
+                                        <i class="fas fa-times"></i> Clear
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Add Question Button -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">My Questions
+                    <span class="badge bg-primary" id="totalQuestionsCount" th:text="${questions != null ? questions.size() : 0}">0</span>
+                </h4>
+                <a th:href="@{/questions/new}" class="btn btn-success">
+                    <i class="fas fa-plus"></i> Add Question
+                </a>
+            </div>
+
+            <!-- Questions Table -->
+            <div class="card">
+                <!-- Table with Questions -->
+                <div th:if="${questions != null && !questions.isEmpty()}" class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th scope="col" style="width: 50px;">#</th>
+                            <th scope="col">Question</th>
+                            <th scope="col" style="width: 100px;">Difficulty</th>
+                            <th scope="col" style="width: 200px;">Topics</th>
+                            <th scope="col" style="width: 80px;">Link</th>
+                            <th scope="col" style="width: 100px;">Solution</th>
+                            <th scope="col" style="width: 80px;">Privacy</th>
+                            <th scope="col" style="width: 120px;">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="question, iterStat : ${questions}" th:data-question-id="${question.id}" th:data-is-public="${question.isPublic()}" th:data-difficulty="${question.difficulty}">
+                            <td class="text-center" th:text="${iterStat.count}">1</td>
+                            <td>
+                                <div class="question-title" th:text="${question.title ?: 'Untitled'}">Sample Question</div>
+                                <small class="text-muted" th:if="${question.questionUrl != null && !question.questionUrl.isEmpty()}"
+                                       th:text="${#strings.abbreviate(question.questionUrl, 50)}">URL</small>
+                            </td>
+                            <td class="text-center">
+                                <span th:if="${question.difficulty == 1}" class="badge bg-success">Easy</span>
+                                <span th:if="${question.difficulty == 2}" class="badge bg-warning text-dark">Medium</span>
+                                <span th:if="${question.difficulty == 3}" class="badge bg-danger">Hard</span>
+                                <span th:if="${question.difficulty == 4}" class="badge bg-dark">Expert</span>
+                                <span th:if="${question.difficulty == 5}" class="badge" style="background-color: purple; color: white;">Master</span>
+                                <span th:unless="${question.difficulty != null && question.difficulty >= 1 && question.difficulty <= 5}" class="badge bg-secondary">Unknown</span>
+                            </td>
+                            <td>
+                                <div class="topics-display">
+                                    <span th:if="${question.topics != null && !question.topics.isEmpty()}"
+                                          th:each="topic : ${question.topics}"
+                                          class="badge bg-light text-dark me-1 mb-1"
+                                          th:text="${topic}">Topic</span>
+                                    <span th:if="${question.topics == null || question.topics.isEmpty()}"
+                                          class="text-muted small">No topics</span>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <a th:if="${question.questionUrl != null && !question.questionUrl.isEmpty()}"
+                                   th:href="${question.questionUrl}"
+                                   target="_blank"
+                                   class="btn btn-sm btn-outline-info"
+                                   title="Open Question">
+                                    <i class="fas fa-external-link-alt"></i>
+                                </a>
+                                <span th:unless="${question.questionUrl != null && !question.questionUrl.isEmpty()}"
+                                      class="text-muted">-</span>
+                            </td>
+                            <td class="text-center">
+                                <a th:href="@{'/solution/' + ${question.id}}"
+                                   class="btn btn-sm btn-outline-success"
+                                   title="View or Add Solution">
+                                    <i class="fas fa-code"></i> Solution
+                                </a>
+                            </td>
+                            <!-- UPDATED PRIVACY TOGGLE WITH AJAX -->
+                            <td class="text-center">
+                                <button type="button"
+                                        class="btn btn-link p-0 privacy-toggle-btn"
+                                        style="border: none; background: none;"
+                                        th:data-question-id="${question.id}"
+                                        th:data-current-privacy="${question.isPublic()}">
+                                    <i th:if="${question.isPublic()}"
+                                       class="fas fa-lock-open text-success"
+                                       title="Public - Click to make private"></i>
+                                    <i th:unless="${question.isPublic()}"
+                                       class="fas fa-lock text-secondary"
+                                       title="Private - Click to make public"></i>
+                                </button>
+                            </td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <a th:href="@{/questions/{id}/edit(id=${question.id})}"
+                                       class="btn btn-sm btn-outline-primary" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            data-bs-toggle="modal"
+                                            th:data-bs-target="'#deleteModal' + ${question.id}"
+                                            title="Delete">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Delete Confirmation Modal -->
+                                <div class="modal fade" th:id="'deleteModal' + ${question.id}" tabindex="-1">
+                                    <div class="modal-dialog modal-dialog-centered">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Confirm Delete</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>Are you sure you want to delete this question?</p>
+                                                <div class="alert alert-warning">
+                                                    <strong th:text="${question.title ?: 'Untitled Question'}">Question Title</strong><br>
+                                                    <small class="text-muted">This action cannot be undone.</small>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <form th:action="@{/questions/{id}/delete(id=${question.id})}" method="post" style="display: inline;">
+                                                    <!-- ADD CSRF TOKEN HERE -->
+                                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                                                    <button type="submit" class="btn btn-danger">
+                                                        <i class="fas fa-trash-alt"></i> Delete Question
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div th:if="${questions == null || questions.isEmpty()}" class="text-center py-5">
+                    <i class="fas fa-question-circle fa-3x text-muted mb-3"></i>
+                    <h4 class="text-muted">No questions found</h4>
+                    <p class="text-muted" th:if="${currentSearch != null || currentDifficulty != null || (currentTopics != null && !currentTopics.isEmpty())}">
+                        Try adjusting your search filters or <a th:href="@{/questions}">clear all filters</a>.
+                    </p>
+                    <p class="text-muted" th:unless="${currentSearch != null || currentDifficulty != null || (currentTopics != null && !currentTopics.isEmpty())}">
+                        Start by adding your first question!
+                    </p>
+                    <a th:href="@{/questions/new}" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Add Question
+                    </a>
+                </div>
+            </div>
+
+            <!-- Statistics Section - UPDATED WITH ALL 5 DIFFICULTY LEVELS -->
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-chart-bar"></i> My Statistics</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-6 mb-3">
+                                    <div class="stat-item">
+                                        <span class="stat-number" id="totalQuestionsStatCount" th:text="${questions != null ? questions.size() : 0}">0</span>
+                                        <span class="stat-label">Total Questions</span>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-3" th:if="${questions != null && !questions.isEmpty()}">
+                                    <div class="stat-item">
+                                        <span class="stat-number" id="publicQuestionsCount" th:text="${#lists.size(questions.?[isPublic() == true])}">0</span>
+                                        <span class="stat-label">Public Questions</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <hr th:if="${questions != null && !questions.isEmpty()}">
+                            <!-- UPDATED: Now showing ALL 5 difficulty levels in a grid layout -->
+                            <div class="row text-center" th:if="${questions != null && !questions.isEmpty()}">
+                                <div class="col-md-6 col-4 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-success" id="easyCount"
+                                              th:text="${#lists.size(questions.?[difficulty != null && difficulty == 1])}">0</span>
+                                        <small class="d-block">Easy</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-4 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-warning" id="mediumCount"
+                                              th:text="${#lists.size(questions.?[difficulty != null && difficulty == 2])}">0</span>
+                                        <small class="d-block">Medium</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-4 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-danger" id="hardCount"
+                                              th:text="${#lists.size(questions.?[difficulty != null && difficulty == 3])}">0</span>
+                                        <small class="d-block">Hard</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-6 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge bg-dark" id="expertCount"
+                                              th:text="${#lists.size(questions.?[difficulty != null && difficulty == 4])}">0</span>
+                                        <small class="d-block">Expert</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 col-6 mb-2">
+                                    <div class="mini-stat">
+                                        <span class="badge" style="background-color: purple; color: white;" id="masterCount"
+                                              th:text="${#lists.size(questions.?[difficulty != null && difficulty == 5])}">0</span>
+                                        <small class="d-block">Master</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-info-circle"></i> Quick Tips</h5>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-2">
+                                    <i class="fas fa-lightbulb text-warning"></i>
+                                    Use the user search to find other developers
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-share text-info"></i>
+                                    Make questions public to share with others
+                                </li>
+                                <li class="mb-2">
+                                    <i class="fas fa-tags text-success"></i>
+                                    Add topics to organize your questions
+                                </li>
+                                <li class="mb-0">
+                                    <i class="fas fa-link text-primary"></i>
+                                    Include original question URLs for reference
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript -->
+<script>
+    // Global variables for CSRF
+    const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+    // User Search Manager Class - PROPER IMPLEMENTATION
+    class UserSearchManager {
+        constructor() {
+            this.searchInput = document.getElementById('userSearchInput');
+            this.suggestionsContainer = document.getElementById('userSearchSuggestions');
+            this.currentQuery = '';
+            this.searchTimeout = null;
+            this.selectedIndex = -1;
+            this.suggestions = [];
+            this.isLoading = false;
+
+            this.initializeEventListeners();
+        }
+
+        initializeEventListeners() {
+            // Input event for typing
+            this.searchInput.addEventListener('input', (e) => {
+                this.handleInput(e.target.value);
+            });
+
+            // Keyboard navigation
+            this.searchInput.addEventListener('keydown', (e) => {
+                this.handleKeydown(e);
+            });
+
+            // Focus and blur events
+            this.searchInput.addEventListener('focus', () => {
+                if (this.suggestions.length > 0) {
+                    this.showSuggestions();
+                }
+            });
+
+            this.searchInput.addEventListener('blur', (e) => {
+                // Delay hiding to allow for suggestion clicks
+                setTimeout(() => {
+                    this.hideSuggestions();
+                }, 200);
+            });
+
+            // Click outside to close
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.user-search-container')) {
+                    this.hideSuggestions();
+                }
+            });
+        }
+
+        handleInput(value) {
+            const query = value.trim();
+
+            // Clear previous timeout
+            if (this.searchTimeout) {
+                clearTimeout(this.searchTimeout);
+            }
+
+            // Reset selection
+            this.selectedIndex = -1;
+
+            if (query.length < 2) {
+                this.hideSuggestions();
+                this.currentQuery = '';
+                return;
+            }
+
+            // Debounce the search
+            this.searchTimeout = setTimeout(() => {
+                if (query !== this.currentQuery) {
+                    this.currentQuery = query;
+                    this.searchUsers(query);
+                }
+            }, 300);
+        }
+
+        async searchUsers(query) {
+            if (this.isLoading) return;
+
+            this.isLoading = true;
+            this.showLoadingState();
+
+            try {
+                const response = await fetch(`/api/search/users?q=${encodeURIComponent(query)}&limit=5`);
+
+                if (!response.ok) {
+                    throw new Error('Search request failed');
+                }
+
+                const users = await response.json();
+                this.displaySuggestions(users);
+            } catch (error) {
+                console.error('User search error:', error);
+                this.showErrorState();
+            } finally {
+                this.isLoading = false;
+            }
+        }
+
+        showLoadingState() {
+            this.suggestionsContainer.innerHTML = `
+                <div class="search-loading p-3 text-center">
+                    <i class="fas fa-spinner fa-spin"></i> Searching users...
+                </div>
+            `;
+            this.showSuggestions();
+        }
+
+        showErrorState() {
+            this.suggestionsContainer.innerHTML = `
+                <div class="no-results p-3 text-center text-muted">
+                    <i class="fas fa-exclamation-triangle"></i> Error searching users. Please try again.
+                </div>
+            `;
+            this.showSuggestions();
+        }
+
+        displaySuggestions(users) {
+            this.suggestions = users;
+
+            if (users.length === 0) {
+                this.suggestionsContainer.innerHTML = `
+                    <div class="no-results p-3 text-center text-muted">
+                        <i class="fas fa-user-slash"></i> No users found matching "${this.currentQuery}"
+                    </div>
+                `;
+            } else {
+                const suggestionsHTML = users.map((user, index) => {
+                    const initials = user.displayName ?
+                        user.displayName.split(' ').map(n => n[0]).join('').toUpperCase() :
+                        user.username.substring(0, 2).toUpperCase();
+
+                    return `
+                        <div class="user-suggestion p-3 border-bottom" data-index="${index}" data-user-id="${user.id}" data-username="${user.username}">
+                            <div class="d-flex align-items-center">
+                                <div class="user-avatar me-3">
+                                    ${user.avatarUrl ?
+                        `<img src="/profile-pics/${user.avatarUrl}" alt="${user.displayName}" class="rounded-circle" style="width: 48px; height: 48px; object-fit: cover;">` :
+                        `<div class="bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 1rem; font-weight: 600;">${initials}</div>`
+                    }
+                                </div>
+                                <div class="user-details">
+                                    <div class="user-username fw-semibold">@${user.username}</div>
+                                    ${user.displayName !== user.username ?
+                        `<div class="user-display-name text-muted small">${user.displayName}</div>` :
+                        ''
+                    }
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                this.suggestionsContainer.innerHTML = suggestionsHTML;
+
+                // Add click listeners to suggestions
+                this.suggestionsContainer.querySelectorAll('.user-suggestion').forEach(suggestion => {
+                    suggestion.addEventListener('click', (e) => {
+                        this.selectUser(suggestion);
+                    });
+                });
+            }
+
+            this.showSuggestions();
+        }
+
+        handleKeydown(e) {
+            if (!this.suggestionsContainer.style.display || this.suggestionsContainer.style.display === 'none') {
+                return;
+            }
+
+            const suggestionElements = this.suggestionsContainer.querySelectorAll('.user-suggestion');
+
+            switch (e.key) {
+                case 'ArrowDown':
+                    e.preventDefault();
+                    this.selectedIndex = Math.min(this.selectedIndex + 1, suggestionElements.length - 1);
+                    this.updateSelection();
+                    break;
+
+                case 'ArrowUp':
+                    e.preventDefault();
+                    this.selectedIndex = Math.max(this.selectedIndex - 1, -1);
+                    this.updateSelection();
+                    break;
+
+                case 'Enter':
+                    e.preventDefault();
+                    if (this.selectedIndex >= 0 && suggestionElements[this.selectedIndex]) {
+                        this.selectUser(suggestionElements[this.selectedIndex]);
+                    }
+                    break;
+
+                case 'Escape':
+                    this.hideSuggestions();
+                    this.searchInput.blur();
+                    break;
+            }
+        }
+
+        updateSelection() {
+            const suggestionElements = this.suggestionsContainer.querySelectorAll('.user-suggestion');
+
+            suggestionElements.forEach((element, index) => {
+                if (index === this.selectedIndex) {
+                    element.classList.add('bg-primary', 'text-white');
+                } else {
+                    element.classList.remove('bg-primary', 'text-white');
+                }
+            });
+
+            // Scroll into view if needed
+            if (this.selectedIndex >= 0 && suggestionElements[this.selectedIndex]) {
+                suggestionElements[this.selectedIndex].scrollIntoView({
+                    block: 'nearest'
+                });
+            }
+        }
+
+        selectUser(suggestionElement) {
+            const userId = suggestionElement.dataset.userId;
+            const username = suggestionElement.dataset.username;
+
+            // Update input value
+            this.searchInput.value = `@${username}`;
+
+            // Hide suggestions
+            this.hideSuggestions();
+
+            // Navigate to user's public questions
+            this.navigateToUserQuestions(userId, username);
+        }
+
+        navigateToUserQuestions(userId, username) {
+            // Show toast notification
+            showToast(`Viewing public questions for @${username}`, 'info');
+
+            // Navigate to user profile page
+            window.location.href = `/users/${username}`;
+        }
+
+        showSuggestions() {
+            this.suggestionsContainer.style.display = 'block';
+        }
+
+        hideSuggestions() {
+            this.suggestionsContainer.style.display = 'none';
+            this.selectedIndex = -1;
+        }
+    }
+
+    // Show toast notification
+    function showToast(message, type = 'success') {
+        const toastContainer = document.getElementById('toastContainer');
+        const toastId = 'toast-' + Date.now();
+
+        const toast = document.createElement('div');
+        toast.id = toastId;
+        toast.className = `toast align-items-center text-white bg-${type} border-0`;
+        toast.setAttribute('role', 'alert');
+        toast.setAttribute('aria-live', 'assertive');
+        toast.setAttribute('aria-atomic', 'true');
+
+        toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <i class="fas fa-${type === 'success' ? 'check' : type === 'info' ? 'info-circle' : 'exclamation-triangle'}"></i> ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+
+        toastContainer.appendChild(toast);
+
+        const bootstrapToast = new bootstrap.Toast(toast);
+        bootstrapToast.show();
+
+        // Auto remove after toast is hidden
+        toast.addEventListener('hidden.bs.toast', function () {
+            toast.remove();
+        });
+    }
+
+    // Update statistics after privacy toggle - UPDATED TO INCLUDE ALL 5 DIFFICULTIES
+    function updateStatistics() {
+        const allRows = document.querySelectorAll('tbody tr[data-question-id]');
+        let totalQuestions = allRows.length;
+        let publicQuestions = 0;
+        let easyCounts = 0, mediumCounts = 0, hardCounts = 0, expertCounts = 0, masterCounts = 0;
+
+        allRows.forEach(row => {
+            const isPublic = row.getAttribute('data-is-public') === 'true';
+            const difficulty = parseInt(row.getAttribute('data-difficulty'));
+
+            if (isPublic) publicQuestions++;
+
+            if (difficulty === 1) easyCounts++;
+            else if (difficulty === 2) mediumCounts++;
+            else if (difficulty === 3) hardCounts++;
+            else if (difficulty === 4) expertCounts++;
+            else if (difficulty === 5) masterCounts++;
+        });
+
+        // Update UI elements
+        const totalQuestionsCount = document.getElementById('totalQuestionsCount');
+        const totalQuestionsStatCount = document.getElementById('totalQuestionsStatCount');
+        const publicQuestionsCountEl = document.getElementById('publicQuestionsCount');
+        const easyCountEl = document.getElementById('easyCount');
+        const mediumCountEl = document.getElementById('mediumCount');
+        const hardCountEl = document.getElementById('hardCount');
+        const expertCountEl = document.getElementById('expertCount');
+        const masterCountEl = document.getElementById('masterCount');
+
+        if (totalQuestionsCount) totalQuestionsCount.textContent = totalQuestions;
+        if (totalQuestionsStatCount) totalQuestionsStatCount.textContent = totalQuestions;
+        if (publicQuestionsCountEl) publicQuestionsCountEl.textContent = publicQuestions;
+        if (easyCountEl) easyCountEl.textContent = easyCounts;
+        if (mediumCountEl) mediumCountEl.textContent = mediumCounts;
+        if (hardCountEl) hardCountEl.textContent = hardCounts;
+        if (expertCountEl) expertCountEl.textContent = expertCounts;
+        if (masterCountEl) masterCountEl.textContent = masterCounts;
+    }
+
+    // Privacy toggle functionality
+    function handlePrivacyToggle(button) {
+        const questionId = button.getAttribute('data-question-id');
+        const currentPrivacy = button.getAttribute('data-current-privacy') === 'true';
+
+        // Disable button and show loading state
+        button.disabled = true;
+        const icon = button.querySelector('i');
+        const originalClass = icon.className;
+        icon.className = 'fas fa-spinner fa-spin';
+
+        // Make AJAX request
+        fetch(`/questions/${questionId}/togglePrivacy`, {
+            method: 'POST',
+            headers: {
+                [csrfHeader]: csrfToken,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+            .then(response => {
+                if (response.ok) {
+                    // Find the table row to update data attributes
+                    const tableRow = document.querySelector(`tr[data-question-id="${questionId}"]`);
+
+                    // Toggle the icon and data attribute
+                    if (currentPrivacy) {
+                        // Was public, now private
+                        icon.className = 'fas fa-lock text-secondary';
+                        icon.title = 'Private - Click to make public';
+                        button.setAttribute('data-current-privacy', 'false');
+                        if (tableRow) tableRow.setAttribute('data-is-public', 'false');
+                        showToast('Question made private successfully!');
+                    } else {
+                        // Was private, now public
+                        icon.className = 'fas fa-lock-open text-success';
+                        icon.title = 'Public - Click to make private';
+                        button.setAttribute('data-current-privacy', 'true');
+                        if (tableRow) tableRow.setAttribute('data-is-public', 'true');
+                        showToast('Question made public successfully!');
+                    }
+
+                    // Update statistics immediately
+                    updateStatistics();
+                } else {
+                    throw new Error('Failed to update privacy');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                // Restore original icon
+                icon.className = originalClass;
+                showToast('Failed to update privacy. Please try again.', 'danger');
+            })
+            .finally(() => {
+                // Re-enable button
+                button.disabled = false;
+            });
+    }
+
+    // Update topic dropdown button text
+    function updateTopicDropdownText() {
+        const selectedTopics = document.querySelectorAll('.topic-checkbox:checked');
+        const dropdownBtn = document.getElementById('topicDropdownBtn');
+
+        if (dropdownBtn && selectedTopics) {
+            if (selectedTopics.length === 0) {
+                dropdownBtn.textContent = 'Select Topics';
+            } else if (selectedTopics.length === 1) {
+                dropdownBtn.textContent = selectedTopics[0].nextElementSibling.textContent;
+            } else {
+                dropdownBtn.textContent = selectedTopics.length + ' topics selected';
+            }
+        }
+    }
+
+    // Initialize functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize User Search Manager
+        new UserSearchManager();
+
+        // Privacy toggle event listeners
+        document.querySelectorAll('.privacy-toggle-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                handlePrivacyToggle(this);
+            });
+        });
+
+        // Update topic dropdown text on page load
+        updateTopicDropdownText();
+
+        // Add event listeners to topic checkboxes
+        const topicCheckboxes = document.querySelectorAll('.topic-checkbox');
+        if (topicCheckboxes) {
+            topicCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', updateTopicDropdownText);
+            });
+        }
+
+        // Prevent dropdown from closing when clicking inside
+        const dropdownMenus = document.querySelectorAll('.dropdown-menu');
+        if (dropdownMenus) {
+            dropdownMenus.forEach(menu => {
+                menu.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                });
+            });
+        }
+    });
+</script>
+
+</body>
+</html>
