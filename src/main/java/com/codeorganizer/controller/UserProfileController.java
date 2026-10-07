@@ -1,7 +1,7 @@
 package com.codeorganizer.controller;
 
-import com.codeorganizer.entity.Question;
-import com.codeorganizer.entity.User;
+import com.codeorganizer.dto.QuestionResponse;
+import com.codeorganizer.dto.UserProfileResponse;
 import com.codeorganizer.service.UserService;
 import com.codeorganizer.service.QuestionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,22 +45,20 @@ public class UserProfileController {
 
         // Get current user using service
         String currentUserEmail = token.getPrincipal().getAttribute("email");
-        User currentUser = userService.getUserByEmailOrThrow(currentUserEmail);
+        UserProfileResponse currentUser = userService.getProfileByEmail(currentUserEmail);
 
         // Get profile user using service
-        User profileUser = userService.getUserByUsernameOrThrow(username);
+        UserProfileResponse profileUser = userService.getProfileByUsername(username);
 
         // Get ALL public questions for statistics (unfiltered) using service
-        List<Question> allPublicQuestions = questionService.getPublicQuestionsByUser(profileUser);
+        List<QuestionResponse> allPublicQuestions = questionService.getPublicQuestionResponsesByUserId(profileUser.id());
 
         // Get filtered public questions for display using service
-        List<Question> filteredPublicQuestions = getFilteredPublicQuestions(allPublicQuestions, search, difficulty, topics);
+        List<QuestionResponse> filteredPublicQuestions = getFilteredPublicQuestions(allPublicQuestions, search, difficulty, topics);
 
         // Calculate statistics based on ALL public questions (not filtered ones)
         long solutionCount = allPublicQuestions.stream()
-                .filter(q -> q.getSolution() != null &&
-                        (q.getSolution().getCode() != null && !q.getSolution().getCode().trim().isEmpty() ||
-                                q.getSolution().getDescription() != null && !q.getSolution().getDescription().trim().isEmpty()))
+                .filter(QuestionResponse::hasSolution)
                 .count();
 
         // Get popular topics from ALL public questions (not filtered)
@@ -68,8 +66,8 @@ public class UserProfileController {
 
         // Calculate difficulty breakdown from ALL public questions
         Map<Integer, Long> difficultyBreakdown = allPublicQuestions.stream()
-                .filter(q -> q.getDifficulty() != null)
-                .collect(Collectors.groupingBy(Question::getDifficulty, Collectors.counting()));
+                .filter(q -> q.difficulty() != null)
+                .collect(Collectors.groupingBy(QuestionResponse::difficulty, Collectors.counting()));
 
         // Add attributes to model
         model.addAttribute("profileUser", profileUser);
@@ -88,26 +86,26 @@ public class UserProfileController {
         return "user-profile";
     }
 
-    private List<Question> getFilteredPublicQuestions(List<Question> allQuestions, String search, Integer difficulty, List<String> topics) {
+    private List<QuestionResponse> getFilteredPublicQuestions(List<QuestionResponse> allQuestions, String search, Integer difficulty, List<String> topics) {
         return allQuestions.stream()
                 .filter(question -> {
                     // Apply search filter
                     if (search != null && !search.trim().isEmpty()) {
-                        return question.getTitle().toLowerCase().contains(search.toLowerCase());
+                        return question.title().toLowerCase().contains(search.toLowerCase());
                     }
                     return true;
                 })
                 .filter(question -> {
                     // Apply difficulty filter
                     if (difficulty != null) {
-                        return Objects.equals(question.getDifficulty(), difficulty);
+                        return Objects.equals(question.difficulty(), difficulty);
                     }
                     return true;
                 })
                 .filter(question -> {
                     // Apply topics filter
                     if (topics != null && !topics.isEmpty()) {
-                        List<String> questionTopics = question.getTopics();
+                        List<String> questionTopics = question.topics();
                         if (questionTopics == null || questionTopics.isEmpty()) {
                             return false;
                         }
@@ -119,10 +117,10 @@ public class UserProfileController {
                 .collect(Collectors.toList());
     }
 
-    private List<String> getPopularTopics(List<Question> questions) {
+    private List<String> getPopularTopics(List<QuestionResponse> questions) {
         Map<String, Long> topicCounts = questions.stream()
-                .filter(q -> q.getTopics() != null && !q.getTopics().isEmpty())
-                .flatMap(q -> q.getTopics().stream())
+                .filter(q -> q.topics() != null && !q.topics().isEmpty())
+                .flatMap(q -> q.topics().stream())
                 .collect(Collectors.groupingBy(
                         topic -> topic,
                         Collectors.counting()

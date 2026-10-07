@@ -128,6 +128,14 @@ class QuestionRepositoryTest {
     }
 
     @Test
+    void findPublicQuestionsByUserId_Success() {
+        List<Question> questions = questionRepository.findPublicQuestionsByUserId(user1.getId());
+
+        assertThat(questions).hasSize(1);
+        assertThat(questions.get(0).getTitle()).isEqualTo("Array Question");
+    }
+
+    @Test
     void countByUser_Success() {
         long count = questionRepository.countByUser(user1);
 

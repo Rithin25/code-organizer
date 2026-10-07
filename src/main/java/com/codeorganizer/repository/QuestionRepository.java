@@ -50,6 +50,9 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("SELECT q FROM Question q WHERE q.user = :user AND q.isPublic = true")
     List<Question> findPublicQuestionsByUser(@Param("user") User user);
 
+    @Query("SELECT q FROM Question q WHERE q.user.id = :userId AND q.isPublic = true")
+    List<Question> findPublicQuestionsByUserId(@Param("userId") Long userId);
+
     long countByUser(User user);
 
     @Query("SELECT COUNT(q) FROM Question q WHERE q.user = :user AND q.isPublic = true")

@@ -14,14 +14,15 @@
                     <strong th:text="${comment.user.username}">Username</strong>
                     <small class="text-muted ms-2" th:text="${#temporals.format(comment.createdAt, 'MMM dd, yyyy HH:mm')}">Date</small>
                 </div>
-                <button class="btn btn-sm btn-outline-secondary" th:onclick="'toggleReplyForm(' + ${comment.id} + ')'">
+                <button th:if="${!comment.deleted}" class="btn btn-sm btn-outline-secondary" th:onclick="'toggleReplyForm(' + ${comment.id} + ')'">
                     <i class="fas fa-reply"></i> Reply
                 </button>
             </div>
-            <p th:text="${comment.content}" class="mb-0">Comment content</p>
+            <p th:text="${comment.deleted ? 'This comment was deleted.' : comment.content}"
+               th:classappend="${comment.deleted} ? 'text-muted fst-italic'" class="mb-0">Comment content</p>
 
             <!-- Reply Form -->
-            <div th:id="'replyForm' + ${comment.id}" class="reply-form" style="display: none;">
+            <div th:if="${!comment.deleted}" th:id="'replyForm' + ${comment.id}" class="reply-form" style="display: none;">
                 <form th:action="@{'/solution/' + ${questionId} + '/comment'}" method="post">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                     <input type="hidden" name="parentId" th:value="${comment.id}" />
@@ -45,7 +46,8 @@
                             <small class="text-muted ms-2" th:text="${#temporals.format(reply.createdAt, 'MMM dd, yyyy HH:mm')}">Date</small>
                         </div>
                     </div>
-                    <p th:text="${reply.content}" class="mb-0">Reply content</p>
+                    <p th:text="${reply.deleted ? 'This comment was deleted.' : reply.content}"
+                       th:classappend="${reply.deleted} ? 'text-muted fst-italic'" class="mb-0">Reply content</p>
                 </div>
             </div>
         </div>

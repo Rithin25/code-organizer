@@ -1,0 +1,958 @@
+/* Custom CSS for Code Organizer Questions Module */
+
+/* Base Styles */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f8f9fa;
+}
+
+/* Navigation Styles */
+.navbar {
+    padding: 12px 0;
+    border-bottom: 1px solid #e9ecef;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+    z-index: 1030 !important;
+    position: relative;
+}
+
+.logo {
+    font-weight: 600;
+    font-size: 1.5rem;
+    color: #007bff !important;
+    text-decoration: none;
+    margin-left: 20px;
+}
+
+.menu-bar {
+    margin-right: 20px;
+}
+
+.btn {
+    position: relative;
+    margin-right: 8px;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+}
+
+.seperator {
+    margin: 0;
+    color: #dee2e6;
+    opacity: 0.5;
+}
+
+/* Fix for dropdown menu z-index and positioning issues */
+.navbar .dropdown {
+    position: static;
+}
+
+.navbar .dropdown-menu {
+    position: absolute !important;
+    top: 100% !important;
+    left: auto !important;
+    right: 0 !important;
+    z-index: 1050 !important;
+    min-width: 200px;
+    max-height: 400px;
+    overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    margin-top: 5px;
+    background-color: white;
+}
+
+/* Fix dropdown item spacing */
+.navbar .dropdown-item {
+    padding: 12px 20px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    color: #495057;
+    text-decoration: none;
+}
+
+.navbar .dropdown-item:hover {
+    background-color: #f8f9fa;
+    transform: translateX(2px);
+    color: #007bff;
+}
+
+.navbar .dropdown-item i {
+    width: 18px;
+    text-align: center;
+    margin-right: 8px;
+}
+
+/* Ensure dropdown button has proper styling */
+.navbar .dropdown-toggle {
+    background: none !important;
+    border: none !important;
+    padding: 8px 16px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    color: #495057;
+}
+
+.navbar .dropdown-toggle:hover {
+    background-color: #f8f9fa !important;
+}
+
+.navbar .dropdown-toggle:focus {
+    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25) !important;
+    background-color: #f8f9fa !important;
+}
+
+/* Fix for dropdown arrow */
+.navbar .dropdown-toggle::after {
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+/* Ensure proper spacing in navbar */
+.navbar-nav {
+    position: relative;
+}
+
+.navbar-nav .nav-item {
+    position: relative;
+}
+
+/* Fix any overflow issues */
+.navbar-collapse {
+    overflow: visible !important;
+}
+
+/* Responsive fixes */
+@media (max-width: 991.98px) {
+    .navbar .dropdown-menu {
+        position: relative !important;
+        top: auto !important;
+        left: auto !important;
+        right: auto !important;
+        width: 100%;
+        box-shadow: none !important;
+        border: none;
+        border-top: 1px solid #e9ecef;
+        border-radius: 0;
+        margin-top: 0;
+    }
+}
+
+/* Additional fix for any container overflow */
+.container-fluid {
+    overflow: visible !important;
+}
+
+/* Fix specific to Bootstrap dropdown */
+.dropdown-menu.show {
+    display: block !important;
+}
+
+/* Ensure logout form doesn't affect layout */
+#logoutForm {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Search and Filter Styles */
+.search-bar {
+    border-radius: 25px;
+    border: 2px solid #e9ecef;
+    padding: 12px 20px;
+    font-size: 0.95rem;
+    transition: all 0.3s ease;
+}
+
+.search-bar:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.15);
+    outline: none;
+}
+
+/* User Search Suggestions Styles - COMPLETELY FIXED */
+.user-search-container {
+    position: relative;
+    z-index: 1020 !important;
+}
+
+.user-search-suggestions {
+    position: absolute !important;
+    top: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    background: white !important;
+    border: 1px solid #e0e6ed;
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25) !important;
+    max-height: 400px;
+    overflow-y: auto;
+    z-index: 1020 !important;
+    display: none;
+    margin-top: -1px;
+}
+
+.user-suggestion {
+    cursor: pointer;
+    transition: all 0.3s ease;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f8f9fa;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    background: white !important;
+}
+
+.user-suggestion:hover {
+    background: linear-gradient(135deg, #f8fbff 0%, #e3f2fd 100%) !important;
+    border-left: 4px solid #007bff;
+    padding-left: 16px;
+    transform: translateX(4px);
+}
+
+.user-suggestion.bg-primary {
+    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%) !important;
+    color: white !important;
+    border-left: 4px solid #004085;
+    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+}
+
+.user-suggestion.bg-primary .user-username,
+.user-suggestion.bg-primary .user-display-name {
+    color: white !important;
+}
+
+.user-suggestion:last-child {
+    border-bottom: none !important;
+    border-radius: 0 0 12px 12px;
+}
+
+.user-suggestion:first-child {
+    border-top: 1px solid #f8f9fa;
+}
+
+.user-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    color: white;
+    font-size: 1rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border: 3px solid white;
+    position: relative;
+    overflow: hidden;
+}
+
+.user-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.user-avatar::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 100%);
+    border-radius: 50%;
+}
+
+.user-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.user-username {
+    font-weight: 600;
+    color: #2c3e50;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    transition: color 0.3s ease;
+}
+
+.user-display-name {
+    font-size: 0.875rem;
+    color: #6c757d;
+    font-weight: 400;
+    transition: color 0.3s ease;
+}
+
+.user-suggestion:hover .user-username {
+    color: #007bff;
+}
+
+.user-suggestion:hover .user-display-name {
+    color: #495057;
+}
+
+.search-loading, .no-results {
+    color: #6c757d;
+    font-size: 0.875rem;
+    padding: 24px 20px;
+    text-align: center;
+    background: white !important;
+    border-radius: 0 0 12px 12px;
+}
+
+.search-loading {
+    background: linear-gradient(135deg, #f8fbff 0%, #e3f2fd 100%) !important;
+}
+
+.search-loading i {
+    margin-right: 8px;
+    color: #007bff;
+}
+
+.no-results {
+    background: linear-gradient(135deg, #fff8f0 0%, #ffeaa7 100%) !important;
+}
+
+.no-results i {
+    margin-right: 8px;
+    color: #856404;
+}
+
+/* Add subtle animation for dropdown appearance */
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.user-search-suggestions {
+    animation: slideDown 0.3s ease-out;
+}
+
+/* Enhanced input styling when focused */
+#userSearchInput:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.25rem rgba(0, 123, 255, 0.15);
+    background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+    border-radius: 8px 8px 0 0;
+}
+
+/* Ensure the search input transitions properly */
+#userSearchInput {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    position: relative;
+    z-index: 10;
+}
+
+/* Add a subtle border to the search container when active */
+.user-search-container.active #userSearchInput {
+    border-radius: 8px 8px 0 0;
+    border-bottom-color: transparent;
+}
+
+/* Scrollbar styling for suggestions */
+.user-search-suggestions::-webkit-scrollbar {
+    width: 6px;
+}
+
+.user-search-suggestions::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 0 6px 6px 0;
+}
+
+.user-search-suggestions::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+    border-radius: 3px;
+}
+
+.user-search-suggestions::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, #0056b3 0%, #004085 100%);
+}
+
+/* Add icon for better visual hierarchy */
+.user-suggestion::before {
+    content: '\f007';
+    font-family: 'Font Awesome 5 Free';
+    font-weight: 400;
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #dee2e6;
+    font-size: 0.875rem;
+    transition: all 0.3s ease;
+}
+
+.user-suggestion:hover::before {
+    color: #007bff;
+    transform: translateY(-50%) scale(1.1);
+}
+
+.user-suggestion.bg-primary::before {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* Profile Picture Styles - NEW */
+.profile-picture-container {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin: 0 auto;
+}
+
+.profile-picture {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #007bff;
+    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+}
+
+.profile-picture-placeholder {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    border: 4px solid #007bff;
+    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+}
+
+.user-info i {
+    width: 20px;
+    margin-right: 8px;
+    color: #007bff;
+}
+
+/* CRITICAL: Set specific containers to NOT clip the dropdown */
+html,
+body {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.container-fluid {
+    overflow: visible !important;
+    position: relative;
+}
+
+.row {
+    overflow: visible !important;
+    position: relative;
+}
+
+.col-12,
+.col-md-8,
+.col-md-4 {
+    overflow: visible !important;
+    position: relative;
+}
+
+.card {
+    overflow: visible !important;
+    position: relative;
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    margin-bottom: 24px;
+}
+
+.card-body {
+    overflow: visible !important;
+    position: relative;
+    padding: 20px;
+}
+
+/* Table Styles */
+.table-responsive {
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    background: white;
+}
+
+.table {
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background-color: #f8f9fa;
+    border-bottom: 2px solid #dee2e6;
+    font-weight: 600;
+    color: #495057;
+    padding: 16px;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+}
+
+.table tbody td {
+    padding: 16px;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f3f4;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.02);
+}
+
+.table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Question Title Styles */
+.question-title {
+    font-weight: 500;
+    color: #2c3e50;
+    display: block;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.question-title:hover {
+    color: #007bff;
+    text-decoration: none;
+}
+
+/* Badge Styles */
+.badge {
+    font-size: 0.75rem;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.badge.bg-success {
+    background-color: #28a745 !important;
+}
+
+.badge.bg-warning {
+    background-color: #ffc107 !important;
+    color: #212529 !important;
+}
+
+.badge.bg-danger {
+    background-color: #dc3545 !important;
+}
+
+/* Action Button Styles */
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 0.875rem;
+    border-radius: 6px;
+    margin-right: 4px;
+}
+
+.btn-outline-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 123, 255, 0.2);
+}
+
+.btn-outline-danger:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(220, 53, 69, 0.2);
+}
+
+/* Privacy Toggle Styles */
+.fas.fa-lock-open {
+    color: #28a745;
+    font-size: 1.1rem;
+}
+
+.fas.fa-lock {
+    color: #6c757d;
+    font-size: 1.1rem;
+}
+
+/* Privacy toggle button styles */
+.privacy-toggle-btn {
+    transition: all 0.2s ease;
+}
+
+.privacy-toggle-btn:hover {
+    transform: scale(1.1);
+}
+
+.privacy-toggle-btn:disabled {
+    opacity: 0.6;
+    transform: none;
+}
+
+/* Card Header Styles */
+.card-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+    padding: 16px 20px;
+    font-weight: 600;
+    color: #495057;
+}
+
+/* Statistics Styles */
+.stat-item {
+    text-align: center;
+    padding: 16px 0;
+}
+
+.stat-number {
+    display: block;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #007bff;
+    line-height: 1;
+}
+
+.stat-label {
+    display: block;
+    font-size: 0.9rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+}
+
+.mini-stat {
+    padding: 8px 0;
+}
+
+.mini-stat .badge {
+    font-size: 1rem;
+    padding: 8px 12px;
+}
+
+.mini-stat small {
+    color: #6c757d;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Additional styles for user search */
+.avatar-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+}
+
+.user-result-card .card {
+    transition: all 0.2s ease;
+}
+
+.user-result-card .card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+
+/* Empty State Styles */
+.fa-3x {
+    font-size: 3rem;
+}
+
+.text-muted {
+    color: #6c757d !important;
+}
+
+/* Form Styles */
+.form-label {
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 8px;
+}
+
+.form-label i {
+    margin-right: 8px;
+    color: #007bff;
+}
+
+.form-control, .form-select {
+    border: 2px solid #e9ecef;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.95rem;
+    transition: all 0.3s ease;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.15);
+    outline: none;
+}
+
+.form-text {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-top: 6px;
+}
+
+.form-text.text-info {
+    color: #17a2b8 !important;
+}
+
+/* Switch Styles */
+.form-check-input {
+    width: 2.5rem;
+    height: 1.25rem;
+    border-radius: 2rem;
+    transition: all 0.2s ease;
+}
+
+.form-check-input:checked {
+    background-color: #007bff;
+    border-color: #007bff;
+}
+
+.form-check-label {
+    margin-left: 8px;
+    font-weight: 500;
+}
+
+/* Modal Styles */
+.modal-content {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+.modal-header {
+    border-bottom: 1px solid #e9ecef;
+    padding: 20px 24px 16px;
+}
+
+.modal-body {
+    padding: 20px 24px;
+}
+
+.modal-footer {
+    border-top: 1px solid #e9ecef;
+    padding: 16px 24px 20px;
+}
+
+/* Button Variations */
+.btn-success {
+    background-color: #28a745;
+    border-color: #28a745;
+    border-radius: 8px;
+    font-weight: 500;
+    padding: 10px 20px;
+}
+
+.btn-success:hover {
+    background-color: #218838;
+    border-color: #1e7e34;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(40, 167, 69, 0.2);
+}
+
+.btn-primary {
+    background-color: #007bff;
+    border-color: #007bff;
+    border-radius: 8px;
+    font-weight: 500;
+    padding: 10px 20px;
+}
+
+.btn-primary:hover {
+    background-color: #0056b3;
+    border-color: #004085;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(0, 123, 255, 0.2);
+}
+
+.btn-secondary {
+    background-color: #6c757d;
+    border-color: #6c757d;
+    border-radius: 8px;
+    font-weight: 500;
+    padding: 10px 20px;
+}
+
+.btn-danger {
+    background-color: #dc3545;
+    border-color: #dc3545;
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+/* Toast container positioning */
+#toastContainer {
+    z-index: 1055;
+}
+
+/* Utility Classes */
+.text-center {
+    text-align: center !important;
+}
+
+.mb-3 {
+    margin-bottom: 1rem !important;
+}
+
+.mt-4 {
+    margin-top: 1.5rem !important;
+}
+
+.py-5 {
+    padding-top: 3rem !important;
+    padding-bottom: 3rem !important;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 768px) {
+    .container {
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+    }
+
+    .search-bar {
+        margin-bottom: 12px;
+    }
+
+    .btn-sm {
+        padding: 4px 8px;
+        font-size: 0.8rem;
+    }
+
+    .stat-number {
+        font-size: 2rem;
+    }
+
+    .table thead th,
+    .table tbody td {
+        padding: 12px 8px;
+        font-size: 0.9rem;
+    }
+
+    .user-search .input-group {
+        margin-top: 1rem;
+    }
+
+    .user-result-card {
+        margin-bottom: 1rem;
+    }
+
+    /* Mobile responsive user suggestions */
+    .user-suggestion {
+        padding: 14px 16px;
+        gap: 12px;
+    }
+
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        font-size: 0.875rem;
+    }
+
+    .user-username {
+        font-size: 0.925rem;
+    }
+
+    .user-display-name {
+        font-size: 0.8rem;
+    }
+
+    /* Profile picture responsive */
+    .profile-picture-container {
+        width: 100px;
+        height: 100px;
+    }
+
+    .profile-picture,
+    .profile-picture-placeholder {
+        width: 100px;
+        height: 100px;
+    }
+}
+
+/* Animation Classes */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: fadeIn 0.3s ease-out;
+}
+
+/* Focus States for Accessibility */
+.btn:focus,
+.form-control:focus,
+.form-select:focus {
+    outline: 2px solid #007bff;
+    outline-offset: 2px;
+}
+
+/* Print Styles */
+@media print {
+    .navbar,
+    .btn,
+    .modal {
+        display: none !important;
+    }
+
+    .table {
+        border-collapse: collapse !important;
+    }
+
+    .table td,
+    .table th {
+        border: 1px solid #dee2e6 !important;
+    }
+}
+
+/* Dark mode support (optional) */
+@media (prefers-color-scheme: dark) {
+    .user-search-suggestions {
+        background: #2c3e50;
+        border-color: #34495e;
+    }
+
+    .user-suggestion {
+        border-bottom-color: #34495e;
+        background: #2c3e50;
+    }
+
+    .user-suggestion:hover {
+        background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
+    }
+
+    .user-username {
+        color: #ecf0f1;
+    }
+
+    .user-display-name {
+        color: #bdc3c7;
+    }
+}

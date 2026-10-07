@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -29,11 +30,15 @@ class SecurityIntegrationTest {
                         .param("username", "testuser"))
                 .andExpect(status().isOk());
 
-        // Test POST endpoint that should be public (with CSRF token)
-        mockMvc.perform(post("/api/set-pending-username")
-                        .param("username", "testuser")
-                        .with(csrf()))
-                .andExpect(status().isOk());
+    }
+
+    @Test
+    void authenticatedPostWithoutCsrf_IsForbidden() throws Exception {
+        mockMvc.perform(post("/register")
+                        .with(oauth2Login().attributes(attributes ->
+                                attributes.put("email", "test@example.com")))
+                        .param("username", "testuser"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

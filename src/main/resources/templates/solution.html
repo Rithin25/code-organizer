@@ -16,6 +16,8 @@
             crossorigin="anonymous"></script>
     <script src="https://kit.fontawesome.com/fb636de2b6.js" crossorigin="anonymous"></script>
     <link rel="stylesheet" th:href="@{/css/questions.css}">
+    <link rel="stylesheet" th:href="@{/css/notifications.css}">
+    <script th:src="@{/js/notifications.js}" defer></script>
 
     <style>
         .code-container {
@@ -335,7 +337,7 @@
                     <!-- Comments Display - FIXED LAYOUT -->
                     <div id="commentsSection">
                         <div th:if="${solution.comments != null && !solution.comments.isEmpty()}">
-                            <div th:each="comment : ${solution.comments}" th:if="${comment.parent == null}" class="comment-item" th:id="'comment-' + ${comment.id}">
+                            <div th:each="comment : ${solution.comments}" th:if="${comment.parentId == null}" class="comment-item" th:id="'comment-' + ${comment.id}">
 
                                 <!-- FIXED: Better comment header layout with data attributes -->
                                 <div class="comment-header">
@@ -345,12 +347,13 @@
                                     </div>
 
                                     <div class="comment-actions">
-                                        <button class="btn btn-sm reply-btn"
+                                        <button th:if="${!comment.deleted}"
+                                                class="btn btn-sm reply-btn"
                                                 th:data-comment-id="${comment.id}"
                                                 onclick="toggleReplyForm(this.getAttribute('data-comment-id'))">
                                             <i class="fas fa-reply"></i> Reply
                                         </button>
-                                        <button th:if="${currentUser != null && comment.user.id == currentUser.id}"
+                                        <button th:if="${!comment.deleted && currentUser != null && comment.user.id == currentUser.id}"
                                                 class="btn btn-sm delete-comment-btn"
                                                 th:data-comment-id="${comment.id}"
                                                 th:data-username="${comment.user.username}"
@@ -360,10 +363,12 @@
                                     </div>
                                 </div>
 
-                                <p th:text="${comment.content}" class="mb-0">Comment content</p>
+                                <p th:text="${comment.deleted ? 'This comment was deleted.' : comment.content}"
+                                   th:classappend="${comment.deleted} ? 'text-muted fst-italic'"
+                                   class="mb-0">Comment content</p>
 
                                 <!-- Reply Form (Initially Hidden) -->
-                                <div th:id="'replyForm' + ${comment.id}" class="reply-form">
+                                <div th:if="${!comment.deleted}" th:id="'replyForm' + ${comment.id}" class="reply-form">
                                     <div class="mb-2">
                                         <textarea th:id="'replyContent' + ${comment.id}" class="form-control" rows="2" placeholder="Write a reply..." required></textarea>
                                     </div>
@@ -389,7 +394,7 @@
                                             </div>
 
                                             <div class="comment-actions">
-                                                <button th:if="${currentUser != null && reply.user.id == currentUser.id}"
+                                                <button th:if="${!reply.deleted && currentUser != null && reply.user.id == currentUser.id}"
                                                         class="btn btn-sm delete-comment-btn"
                                                         th:data-comment-id="${reply.id}"
                                                         th:data-username="${reply.user.username}"
@@ -399,7 +404,9 @@
                                             </div>
                                         </div>
 
-                                        <p th:text="${reply.content}" class="mb-0">Reply content</p>
+                                        <p th:text="${reply.deleted ? 'This comment was deleted.' : reply.content}"
+                                           th:classappend="${reply.deleted} ? 'text-muted fst-italic'"
+                                           class="mb-0">Reply content</p>
                                     </div>
                                 </div>
                             </div>
@@ -450,7 +457,7 @@
                 </p>
                 <div class="alert alert-warning">
                     <i class="fas fa-info-circle"></i>
-                    <small>Deleting this comment will also remove all replies to it.</small>
+                    <small>The comment text will be removed, but its replies will remain visible.</small>
                 </div>
             </div>
             <div class="modal-footer justify-content-center delete-actions d-flex">
@@ -471,6 +478,7 @@
         <div class="modal-content">
             <form th:action="@{'/solution/' + ${question.id} + '/edit'}" method="post">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" name="version" th:value="${solution.version}" />
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="fas fa-edit"></i> Edit Solution</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -627,18 +635,8 @@
                     const modal = bootstrap.Modal.getInstance(document.getElementById('deleteConfirmationModal'));
                     modal.hide();
 
-                    // Remove the comment element from DOM with animation
-                    const commentElement = document.getElementById('comment-' + commentToDelete);
-                    if (commentElement) {
-                        commentElement.style.transition = 'all 0.3s ease';
-                        commentElement.style.opacity = '0';
-                        commentElement.style.transform = 'translateX(-20px)';
-                        setTimeout(() => {
-                            commentElement.remove();
-                        }, 300);
-                    }
-
-                    showAlert('Comment deleted successfully!', 'success');
+                    showAlert("Comment deleted; replies were preserved.", "success");
+                    window.setTimeout(() => window.location.reload(), 300);
                 } else {
                     showAlert(data.message || 'Error deleting comment', 'danger');
                 }

@@ -41,7 +41,11 @@ class CommentIntegrationTest {
     @Autowired
     private CommentRepository commentRepository;
 
+    @Autowired
+    private OutboxEventRepository outboxEventRepository;
+
     private User testUser;
+    private User solutionOwner;
     private Question testQuestion;
     private Solution testSolution;
 
@@ -52,10 +56,15 @@ class CommentIntegrationTest {
         testUser.setUsername("integrationuser");
         testUser = userRepository.save(testUser);
 
+        solutionOwner = new User();
+        solutionOwner.setEmail("owner-integration@test.com");
+        solutionOwner.setUsername("integrationowner");
+        solutionOwner = userRepository.save(solutionOwner);
+
         testQuestion = new Question();
         testQuestion.setTitle("Integration Test Question");
         testQuestion.setDifficulty(2);
-        testQuestion.setUser(testUser);
+        testQuestion.setUser(solutionOwner);
         testQuestion.setPublic(true);
         // Use mutable list instead of Arrays.asList
         testQuestion.setTopics(new ArrayList<>(Arrays.asList("Array")));
@@ -64,7 +73,7 @@ class CommentIntegrationTest {
         testSolution = new Solution();
         testSolution.setDescription("Test solution description");
         testSolution.setCode("System.out.println('Hello');");
-        testSolution.setUser(testUser);
+        testSolution.setUser(solutionOwner);
         testSolution.setQuestion(testQuestion);
         testSolution = solutionRepository.save(testSolution);
 
@@ -88,6 +97,11 @@ class CommentIntegrationTest {
         Comment savedComment = commentRepository.findBySolutionId(testSolution.getId()).get(0);
         assertThat(savedComment.getContent()).isEqualTo("This is a test comment");
         assertThat(savedComment.getUser()).isEqualTo(testUser);
+        assertThat(outboxEventRepository.findAll()).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
+            assertThat(event.getAggregateId()).isEqualTo(solutionOwner.getId().toString());
+            assertThat(event.getPayload()).contains("COMMENT_ADDED");
+        });
     }
 
     @Test
@@ -113,5 +127,37 @@ class CommentIntegrationTest {
         Comment reply = commentRepository.findByParentIdOrderByCreatedAtAsc(parentComment.getId()).get(0);
         assertThat(reply.getContent()).isEqualTo("This is a reply");
         assertThat(reply.getParent()).isEqualTo(parentComment);
+    }
+
+    @Test
+    void deleteComment_PreservesRepliesAndCreatesTombstone() throws Exception {
+        Comment parent = new Comment();
+        parent.setContent("Original parent content");
+        parent.setUser(testUser);
+        parent.setSolution(testSolution);
+        parent = commentRepository.save(parent);
+
+        Comment reply = new Comment();
+        reply.setContent("Reply from another user");
+        reply.setUser(solutionOwner);
+        reply.setSolution(testSolution);
+        reply.setParent(parent);
+        reply = commentRepository.save(reply);
+
+        mockMvc.perform(post("/solution/comment/" + parent.getId() + "/delete")
+                        .with(csrf())
+                        .with(oauth2Login().attributes(attrs -> attrs.put("email", "integration@test.com"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        commentRepository.flush();
+        Comment deletedParent = commentRepository.findById(parent.getId()).orElseThrow();
+        Comment preservedReply = commentRepository.findById(reply.getId()).orElseThrow();
+
+        assertThat(deletedParent.isDeleted()).isTrue();
+        assertThat(deletedParent.getDeletedAt()).isNotNull();
+        assertThat(deletedParent.getContent()).isEqualTo("This comment was deleted.");
+        assertThat(preservedReply.getContent()).isEqualTo("Reply from another user");
+        assertThat(preservedReply.getParent().getId()).isEqualTo(parent.getId());
     }
 }

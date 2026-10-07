@@ -7,7 +7,9 @@ import java.util.List;
 
 @Entity
 @Data
-@Table(name = "Solution")
+@Table(name = "solution", indexes = {
+        @Index(name = "idx_solutions_user_id", columnList = "user_id")
+})
 public class Solution {
 
     @Id
@@ -22,9 +24,13 @@ public class Solution {
 
     private int upvotes = 0;
 
+    @Version
+    private Long version;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
     private User user; // who posted solution
 
     @OneToMany(mappedBy = "solution", cascade = CascadeType.ALL, orphanRemoval = true)

@@ -47,7 +47,7 @@ class QuestionIntegrationTest {
         testUser = new User();
         testUser.setEmail("integration@test.com");
         testUser.setUsername("integrationuser");
-        testUser = userRepository.save(testUser);
+        testUser = userRepository.saveAndFlush(testUser);
     }
 
     @Test
@@ -57,7 +57,7 @@ class QuestionIntegrationTest {
                         .param("difficulty", "3")
                         .param("questionUrl", "https://leetcode.com/test")
                         .param("topics", "Array", "String")
-                        .param("public", "true")
+                        .param("publicQuestion", "true")
                         .with(csrf())
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "integration@test.com"))))
                 .andExpect(status().is3xxRedirection())
@@ -80,7 +80,7 @@ class QuestionIntegrationTest {
         question.setUser(testUser);
         question.setPublic(false);
         question.setTopics(Arrays.asList("Tree"));
-        question = questionRepository.save(question);
+        question = questionRepository.saveAndFlush(question);
 
         // Update question
         mockMvc.perform(post("/questions/" + question.getId())
@@ -88,7 +88,8 @@ class QuestionIntegrationTest {
                         .param("difficulty", "4")
                         .param("questionUrl", "https://updated.com")
                         .param("topics", "Graph", "Tree")
-                        .param("public", "true")
+                        .param("publicQuestion", "true")
+                        .param("version", String.valueOf(question.getVersion()))
                         .with(csrf())
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "integration@test.com"))))
                 .andExpect(status().is3xxRedirection())

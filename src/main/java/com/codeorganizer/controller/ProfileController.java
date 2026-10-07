@@ -1,6 +1,7 @@
 package com.codeorganizer.controller;
 
-import com.codeorganizer.entity.User;
+import com.codeorganizer.dto.ProfileUpdateRequest;
+import com.codeorganizer.dto.UserProfileResponse;
 import com.codeorganizer.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -19,7 +21,7 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.LocalDate;
+import jakarta.validation.Valid;
 
 @Controller
 public class ProfileController {
@@ -37,7 +39,7 @@ public class ProfileController {
     @GetMapping("/profile")
     public String viewProfile(OAuth2AuthenticationToken token, Model model) {
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.findByEmail(email).orElse(null);
+        UserProfileResponse user = userService.getProfileByEmail(email);
         model.addAttribute("user", user);
         return "profile";
     }
@@ -45,34 +47,32 @@ public class ProfileController {
     @GetMapping("/profile/edit")
     public String editProfile(OAuth2AuthenticationToken token, Model model) {
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.findByEmail(email).orElse(null);
+        UserProfileResponse user = userService.getProfileByEmail(email);
         model.addAttribute("user", user);
+        model.addAttribute("profile", toProfileRequest(user));
         return "profile-edit";
     }
 
     @PostMapping("/profile/edit")
     public String updateProfile(
             OAuth2AuthenticationToken token,
-            @RequestParam(value = "dob", required = false) String dob,
-            @RequestParam(value = "phone", required = false) String phone,
-            @RequestParam(value = "profilePic", required = false) MultipartFile profilePic,
+            @Valid @ModelAttribute("profile") ProfileUpdateRequest request,
+            BindingResult bindingResult,
             Model model
     ) {
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.findByEmail(email).orElse(null);
+        UserProfileResponse user = userService.getProfileForUpdateByEmail(email);
 
-        if (user == null) {
-            return "redirect:/login";
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("user", user);
+            return "profile-edit";
         }
 
-        user.setPhone(phone);
-        if (dob != null && !dob.isEmpty()) {
-            user.setDob(LocalDate.parse(dob));
-        } else {
-            user.setDob(null);
-        }
+        userService.assertExpectedVersion(user.id(), request.getVersion());
+        String profilePictureFileName = null;
 
         try {
+            MultipartFile profilePic = request.getProfilePic();
             if (profilePic != null && !profilePic.isEmpty()) {
                 if (profilePic.getSize() > 2 * 1024 * 1024) {
                     model.addAttribute("user", user);
@@ -82,7 +82,7 @@ public class ProfileController {
 
                 String extension = profilePic.getOriginalFilename()
                         .substring(profilePic.getOriginalFilename().lastIndexOf('.'));
-                String fileName = "avatar_" + user.getId() + "_" + System.currentTimeMillis() + extension;
+                String fileName = "avatar_" + user.id() + "_" + System.currentTimeMillis() + extension;
                 File directory = new File(UPLOAD_DIR);
                 if (!directory.exists()) {
                     directory.mkdirs();
@@ -91,7 +91,7 @@ public class ProfileController {
                 Path path = Paths.get(UPLOAD_DIR, fileName);
                 profilePic.transferTo(path);
                 // Save only filename in DB
-                user.setProfilePictureUrl(fileName);
+                profilePictureFileName = fileName;
             }
         } catch (IOException e) {
             model.addAttribute("errorMsg", "Error uploading file. Please try again.");
@@ -99,7 +99,8 @@ public class ProfileController {
             return "profile-edit";
         }
 
-        userService.updateUser(user);
+        userService.updateProfile(user.id(), request.getVersion(), request.getDob(),
+                request.getPhone(), profilePictureFileName);
         return "redirect:/profile";
     }
 
@@ -123,5 +124,15 @@ public class ProfileController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, contentType)
                 .body(resource);
+    }
+
+    private ProfileUpdateRequest toProfileRequest(UserProfileResponse user) {
+        ProfileUpdateRequest request = new ProfileUpdateRequest();
+        if (user != null) {
+            request.setDob(user.dob());
+            request.setPhone(user.phone());
+            request.setVersion(user.version());
+        }
+        return request;
     }
 }

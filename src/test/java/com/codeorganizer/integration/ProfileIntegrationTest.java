@@ -41,7 +41,7 @@ class ProfileIntegrationTest {
         testUser.setUsername("integrationuser");
         testUser.setPhone("1234567890");
         testUser.setDob(LocalDate.of(1990, 1, 1));
-        testUser = userRepository.save(testUser);
+        testUser = userRepository.saveAndFlush(testUser);
     }
 
     @Test
@@ -49,6 +49,7 @@ class ProfileIntegrationTest {
         mockMvc.perform(post("/profile/edit")
                         .param("phone", "9876543210")
                         .param("dob", "1995-05-15")
+                        .param("version", String.valueOf(testUser.getVersion()))
                         .with(csrf())
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "integration@test.com"))))
                 .andExpect(status().is3xxRedirection())

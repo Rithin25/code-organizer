@@ -7,7 +7,8 @@ import java.time.LocalDateTime;
 @Entity
 @Data
 @Table(name = "solution_upvotes",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"solution_id", "user_id"}))
+        uniqueConstraints = @UniqueConstraint(name = "uk_solution_upvote_user", columnNames = {"solution_id", "user_id"}),
+        indexes = @Index(name = "idx_upvotes_solution_id", columnList = "solution_id"))
 public class SolutionUpvote {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

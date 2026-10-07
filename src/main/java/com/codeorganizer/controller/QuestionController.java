@@ -1,21 +1,22 @@
 package com.codeorganizer.controller;
 
-import com.codeorganizer.entity.Question;
-import com.codeorganizer.entity.User;
+import com.codeorganizer.dto.QuestionPrivacyResponse;
+import com.codeorganizer.dto.QuestionRequest;
+import com.codeorganizer.dto.QuestionResponse;
+import com.codeorganizer.dto.UserProfileResponse;
 import com.codeorganizer.service.QuestionService;
 import com.codeorganizer.service.UserService;
+import com.codeorganizer.exception.BusinessException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.HttpStatus;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import jakarta.validation.Valid;
 
 @Controller
 public class QuestionController {
@@ -46,9 +47,10 @@ public class QuestionController {
                                 @RequestParam(required = false) List<String> topics) {
 
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.getUserByEmailOrThrow(email);
+        UserProfileResponse user = userService.getProfileByEmail(email);
 
-        List<Question> questions = questionService.getQuestionsByUserWithFilters(user, search, difficulty, topics);
+        List<QuestionResponse> questions = questionService.getQuestionResponsesByUserWithFilters(
+                email, search, difficulty, topics);
 
         model.addAttribute("questions", questions);
         model.addAttribute("user", user);
@@ -62,34 +64,32 @@ public class QuestionController {
     @GetMapping("/questions/new")
     public String showCreateForm(Model model, OAuth2AuthenticationToken token) {
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.getUserByEmailOrThrow(email);
-        model.addAttribute("question", new Question());
+        UserProfileResponse user = userService.getProfileByEmail(email);
+        model.addAttribute("question", new QuestionRequest());
         model.addAttribute("user", user);
         model.addAttribute("availableTopics", AVAILABLE_TOPICS);
         return "question-form";
     }
 
     @PostMapping("/questions")
-    public String saveQuestion(@ModelAttribute Question question,
-                               @RequestParam(value = "topics", required = false) List<String> selectedTopics,
-                               @RequestParam(value = "public", required = false) String isPublicParam,
+    public String saveQuestion(@Valid @ModelAttribute("question") QuestionRequest request,
+                               BindingResult bindingResult,
                                OAuth2AuthenticationToken token,
                                Model model) {
 
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.findByEmail(email).orElse(null);
-        if (user == null) {
-            return "redirect:/login";
+        UserProfileResponse user = userService.getProfileByEmail(email);
+
+        if (bindingResult.hasErrors()) {
+            populateQuestionForm(model, user);
+            return "question-form";
         }
 
         try {
-            boolean isPublic = "true".equals(isPublicParam);
-            questionService.createQuestion(question, selectedTopics, isPublic, user);
+            questionService.createQuestion(request, email);
             return "redirect:/questions";
-        } catch (Exception e) {
-            model.addAttribute("user", user);
-            model.addAttribute("question", question);
-            model.addAttribute("availableTopics", AVAILABLE_TOPICS);
+        } catch (BusinessException e) {
+            populateQuestionForm(model, user);
             model.addAttribute("errorMsg", "Error saving question: " + e.getMessage());
             return "question-form";
         }
@@ -98,13 +98,8 @@ public class QuestionController {
     @GetMapping("/questions/{id}/edit")
     public String showEditForm(@PathVariable Long id, Model model, OAuth2AuthenticationToken token) {
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.getUserByEmailOrThrow(email);
-        Question question = questionService.getQuestionByIdOrThrow(id);
-
-        // Ensure the question belongs to the current user
-        if (!questionService.isOwner(id, user)) {
-            return "redirect:/questions";
-        }
+        UserProfileResponse user = userService.getProfileByEmail(email);
+        QuestionRequest question = questionService.getOwnedQuestionForEdit(id, email);
 
         model.addAttribute("question", question);
         model.addAttribute("user", user);
@@ -114,70 +109,48 @@ public class QuestionController {
 
     @PostMapping("/questions/{id}")
     public String updateQuestion(@PathVariable Long id,
-                                 @ModelAttribute Question question,
-                                 @RequestParam(value = "topics", required = false) List<String> selectedTopics,
-                                 @RequestParam(value = "public", required = false) String isPublicParam,
+                                 @Valid @ModelAttribute("question") QuestionRequest request,
+                                 BindingResult bindingResult,
                                  OAuth2AuthenticationToken token,
                                  Model model) {
 
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.getUserByEmailOrThrow(email);
+        UserProfileResponse user = userService.getProfileByEmail(email);
+
+        request.setId(id);
+        if (bindingResult.hasErrors()) {
+            populateQuestionForm(model, user);
+            return "question-form";
+        }
 
         try {
-            boolean isPublic = "true".equals(isPublicParam);
-            questionService.updateQuestion(id, question, selectedTopics, isPublic, user);
+            questionService.updateQuestion(id, request, email);
             return "redirect:/questions";
-        } catch (Exception e) {
-            model.addAttribute("user", user);
-            model.addAttribute("question", question);
-            model.addAttribute("availableTopics", AVAILABLE_TOPICS);
+        } catch (BusinessException e) {
+            populateQuestionForm(model, user);
             model.addAttribute("errorMsg", "Error updating question: " + e.getMessage());
             return "question-form";
         }
     }
 
     @PostMapping("/questions/{id}/togglePrivacy")
-    public ResponseEntity<Map<String, Object>> togglePrivacy(@PathVariable Long id,
-                                                             OAuth2AuthenticationToken token,
-                                                             HttpServletRequest request) {
-        try {
-            String email = token.getPrincipal().getAttribute("email");
-            User user = userService.getUserByEmailOrThrow(email);
-
-            Question question = questionService.toggleQuestionPrivacy(id, user);
-
-            // Return JSON response for AJAX
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("newPrivacy", question.isPublic());
-            response.put("message", question.isPublic() ?
-                    "Question made public successfully!" :
-                    "Question made private successfully!");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            // Log the error
-            System.err.println("Error toggling privacy: " + e.getMessage());
-            // Return error response
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("success", false);
-            errorResponse.put("error", "Failed to update privacy: " + e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(errorResponse);
-        }
+    public ResponseEntity<QuestionPrivacyResponse> togglePrivacy(@PathVariable Long id,
+                                                             OAuth2AuthenticationToken token) {
+        String email = token.getPrincipal().getAttribute("email");
+        QuestionPrivacyResponse response = questionService.toggleQuestionPrivacy(id, email);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/questions/{id}/delete")
     public String deleteQuestion(@PathVariable Long id, OAuth2AuthenticationToken token) {
         String email = token.getPrincipal().getAttribute("email");
-        User user = userService.getUserByEmailOrThrow(email);
-
-        try {
-            questionService.deleteQuestion(id, user);
-        } catch (Exception e) {
-            // Log error but continue to redirect
-            System.err.println("Error deleting question: " + e.getMessage());
-        }
+        questionService.deleteQuestion(id, email);
 
         return "redirect:/questions";
+    }
+
+    private void populateQuestionForm(Model model, UserProfileResponse user) {
+        model.addAttribute("user", user);
+        model.addAttribute("availableTopics", AVAILABLE_TOPICS);
     }
 }

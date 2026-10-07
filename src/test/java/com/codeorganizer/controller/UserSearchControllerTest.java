@@ -1,6 +1,7 @@
 package com.codeorganizer.controller;
 
 import com.codeorganizer.config.TestConfig;
+import com.codeorganizer.dto.UserSearchResponse;
 import com.codeorganizer.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,8 +48,10 @@ class UserSearchControllerTest {
 
     @Test
     void searchUsers_Success() throws Exception {
-        when(userService.searchUsers(eq("test"), any(PageRequest.class)))
-                .thenReturn(Arrays.asList(user1, user2));
+        when(userService.searchUserResponses(eq("test"), any(PageRequest.class)))
+                .thenReturn(Arrays.asList(
+                        new UserSearchResponse(1L, "testuser1", "testuser1", null),
+                        new UserSearchResponse(2L, "testuser2", "testuser2", null)));
 
         mockMvc.perform(get("/api/search/users")
                         .param("q", "test")
@@ -62,7 +65,7 @@ class UserSearchControllerTest {
 
     @Test
     void searchUsers_NoResults() throws Exception {
-        when(userService.searchUsers(eq("nonexistent"), any(PageRequest.class)))
+        when(userService.searchUserResponses(eq("nonexistent"), any(PageRequest.class)))
                 .thenReturn(Collections.emptyList());
 
         mockMvc.perform(get("/api/search/users")
@@ -75,8 +78,9 @@ class UserSearchControllerTest {
 
     @Test
     void searchUsers_DefaultLimit() throws Exception {
-        when(userService.searchUsers(eq("test"), any(PageRequest.class)))
-                .thenReturn(Arrays.asList(user1));
+        when(userService.searchUserResponses(eq("test"), any(PageRequest.class)))
+                .thenReturn(Arrays.asList(
+                        new UserSearchResponse(1L, "testuser1", "testuser1", null)));
 
         mockMvc.perform(get("/api/search/users")
                         .param("q", "test"))

@@ -7,6 +7,7 @@ import com.codeorganizer.repository.CommentRepository;
 import com.codeorganizer.repository.QuestionRepository;
 import com.codeorganizer.repository.SolutionRepository;
 import com.codeorganizer.repository.SolutionUpvoteRepository;
+import com.codeorganizer.exception.ConflictException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,34 +67,14 @@ class SolutionServiceTest {
     }
 
     @Test
-    void createSolution_Success() {
-        when(solutionRepository.save(any(Solution.class))).thenAnswer(invocation -> {
-            Solution s = invocation.getArgument(0);
-            s.setId(1L); // Set ID as if saved
-            return s;
-        });
-        // Remove the questionRepository.save stubbing as it's not used in this test
-
-        Solution result = solutionService.createSolution("Test description", "Test code", user, question);
-
-        assertThat(result).isNotNull();
-        assertThat(result.getDescription()).isEqualTo("Test description");
-        assertThat(result.getCode()).isEqualTo("Test code");
-        assertThat(result.getUser()).isEqualTo(user);
-        verify(solutionRepository).save(any(Solution.class));
-    }
-
-
-    @Test
     void updateSolution_ExistingSolution_Success() {
         when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
-        when(solutionRepository.save(any(Solution.class))).thenReturn(solution);
-
-        Solution result = solutionService.updateSolution(1L, "Updated description", "Updated code", user);
+        Solution result = solutionService.updateSolution(1L, "Updated description", "Updated code",
+                solution.getVersion(), user);
 
         assertThat(result.getDescription()).isEqualTo("Updated description");
         assertThat(result.getCode()).isEqualTo("Updated code");
-        verify(solutionRepository).save(solution);
+        verify(solutionRepository, never()).save(any());
     }
 
     @Test
@@ -101,9 +82,8 @@ class SolutionServiceTest {
         question.setSolution(null);
         when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
         when(solutionRepository.save(any(Solution.class))).thenReturn(solution);
-        when(questionRepository.save(any(Question.class))).thenReturn(question);
 
-        Solution result = solutionService.updateSolution(1L, "New description", "New code", user);
+        Solution result = solutionService.updateSolution(1L, "New description", "New code", null, user);
 
         assertThat(result).isNotNull();
         verify(solutionRepository).save(any(Solution.class));
@@ -117,9 +97,22 @@ class SolutionServiceTest {
 
         when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
 
-        assertThatThrownBy(() -> solutionService.updateSolution(1L, "Updated", "Updated", user))
+        assertThatThrownBy(() -> solutionService.updateSolution(1L, "Updated", "Updated", solution.getVersion(), user))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessage("Access denied: Question does not belong to the user");
+                .hasMessage("Question does not belong to the current user");
+    }
+
+    @Test
+    void updateSolution_StaleFormVersion_ThrowsConflict() {
+        solution.setVersion(2L);
+        when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
+
+        assertThatThrownBy(() -> solutionService.updateSolution(
+                1L, "Updated", "Updated", 1L, user))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("changed by another request");
+
+        verify(solutionRepository, never()).save(any());
     }
 
     @Test
@@ -129,7 +122,7 @@ class SolutionServiceTest {
 
         solutionService.deleteSolution(1L, user);
 
-        verify(questionRepository).save(question);
+        verify(questionRepository, never()).save(any());
         verify(solutionRepository).delete(solution);
     }
 

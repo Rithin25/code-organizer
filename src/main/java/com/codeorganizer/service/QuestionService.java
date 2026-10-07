@@ -1,11 +1,15 @@
 package com.codeorganizer.service;
 
+import com.codeorganizer.dto.QuestionPrivacyResponse;
+import com.codeorganizer.dto.QuestionRequest;
+import com.codeorganizer.dto.QuestionResponse;
 import com.codeorganizer.exception.ResourceNotFoundException;
 import com.codeorganizer.entity.Question;
 import com.codeorganizer.entity.User;
 import com.codeorganizer.repository.QuestionRepository;
 import com.codeorganizer.exception.BusinessException;
 import com.codeorganizer.exception.AccessDeniedException;
+import com.codeorganizer.exception.ConflictException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,16 +18,19 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 import java.util.Optional;
 import java.util.ArrayList;
+import java.util.Objects;
 
 @Service
 @Transactional
 public class QuestionService {
 
     private final QuestionRepository questionRepository;
+    private final UserService userService;
 
     @Autowired
-    public QuestionService(QuestionRepository questionRepository) {
+    public QuestionService(QuestionRepository questionRepository, UserService userService) {
         this.questionRepository = questionRepository;
+        this.userService = userService;
     }
 
     @Transactional(readOnly = true)
@@ -36,22 +43,26 @@ public class QuestionService {
     }
 
     @Transactional(readOnly = true)
-    public List<Question> getQuestionsByUserWithFilters(User user, String search, Integer difficulty, List<String> topics) {
+    public List<QuestionResponse> getQuestionResponsesByUserWithFilters(String email, String search, Integer difficulty, List<String> topics) {
+        return getQuestionResponsesByUserWithFilters(
+                userService.getUserByEmailOrThrow(email), search, difficulty, topics);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuestionResponse> getQuestionResponsesByUserWithFilters(User user, String search, Integer difficulty, List<String> topics) {
         if (user == null) {
             throw new BusinessException("User cannot be null");
         }
 
-        try {
-            if (topics != null && !topics.isEmpty()) {
-                return questionRepository.findByUserWithAllFilters(user, search, difficulty, topics);
-            } else if (search != null || difficulty != null) {
-                return questionRepository.findByUserWithTitleAndDifficulty(user, search, difficulty);
-            } else {
-                return questionRepository.findByUser(user);
-            }
-        } catch (Exception e) {
-            return new ArrayList<>();
+        List<Question> questions;
+        if (topics != null && !topics.isEmpty()) {
+            questions = questionRepository.findByUserWithAllFilters(user, search, difficulty, topics);
+        } else if (search != null || difficulty != null) {
+            questions = questionRepository.findByUserWithTitleAndDifficulty(user, search, difficulty);
+        } else {
+            questions = questionRepository.findByUser(user);
         }
+        return questions.stream().map(QuestionResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -60,6 +71,20 @@ public class QuestionService {
             throw new BusinessException("User cannot be null");
         }
         List<Question> questions = questionRepository.findPublicQuestionsByUser(user);
+        return questions != null ? questions : new ArrayList<>();
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuestionResponse> getPublicQuestionResponsesByUserId(Long userId) {
+        return getPublicQuestionsByUserId(userId).stream().map(QuestionResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Question> getPublicQuestionsByUserId(Long userId) {
+        if (userId == null) {
+            throw new BusinessException("User ID cannot be null");
+        }
+        List<Question> questions = questionRepository.findPublicQuestionsByUserId(userId);
         return questions != null ? questions : new ArrayList<>();
     }
 
@@ -82,32 +107,41 @@ public class QuestionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Question", "id", id));
     }
 
-    public Question createQuestion(Question question, List<String> topics, boolean isPublic, User user) {
-        if (question == null) {
+    public QuestionResponse createQuestion(QuestionRequest request, String email) {
+        return createQuestion(request, userService.getUserByEmailOrThrow(email));
+    }
+
+    public QuestionResponse createQuestion(QuestionRequest request, User user) {
+        if (request == null) {
             throw new BusinessException("Question cannot be null");
         }
         if (user == null) {
             throw new BusinessException("User cannot be null");
         }
 
-        validateQuestion(question);
+        validateQuestion(request);
 
+        Question question = new Question();
+        question.setTitle(request.getTitle());
+        question.setDifficulty(request.getDifficulty());
+        question.setQuestionUrl(request.getQuestionUrl());
         question.setUser(user);
+        question.setTopics(request.getTopics() == null
+                ? new ArrayList<>() : new ArrayList<>(request.getTopics()));
+        question.setPublic(request.isPublicQuestion());
 
-        if (topics != null && !topics.isEmpty()) {
-            question.setTopics(topics);
-        }
-
-        question.setPublic(isPublic);
-
-        return questionRepository.save(question);
+        return QuestionResponse.from(questionRepository.save(question));
     }
 
-    public Question updateQuestion(Long questionId, Question updatedQuestion, List<String> topics, boolean isPublic, User user) {
+    public QuestionResponse updateQuestion(Long questionId, QuestionRequest request, String email) {
+        return updateQuestion(questionId, request, userService.getUserByEmailOrThrow(email));
+    }
+
+    public QuestionResponse updateQuestion(Long questionId, QuestionRequest request, User user) {
         if (questionId == null) {
             throw new BusinessException("Question ID cannot be null");
         }
-        if (updatedQuestion == null) {
+        if (request == null) {
             throw new BusinessException("Updated question cannot be null");
         }
         if (user == null) {
@@ -120,26 +154,46 @@ public class QuestionService {
         if (!existingQuestion.getUser().getId().equals(user.getId())) {
             throw new AccessDeniedException("Access denied: Question does not belong to the user");
         }
-
-        validateQuestion(updatedQuestion);
-
-        // Update fields
-        existingQuestion.setTitle(updatedQuestion.getTitle());
-        existingQuestion.setDifficulty(updatedQuestion.getDifficulty());
-        existingQuestion.setQuestionUrl(updatedQuestion.getQuestionUrl());
-
-        if (topics != null && !topics.isEmpty()) {
-            existingQuestion.setTopics(topics);
-        } else {
-            existingQuestion.setTopics(new ArrayList<>());
+        if (!Objects.equals(existingQuestion.getVersion(), request.getVersion())) {
+            throw new ConflictException("Question was changed by another request. Refresh and try again.");
         }
 
-        existingQuestion.setPublic(isPublic);
+        validateQuestion(request);
 
-        return questionRepository.save(existingQuestion);
+        // Update fields
+        existingQuestion.setTitle(request.getTitle());
+        existingQuestion.setDifficulty(request.getDifficulty());
+        existingQuestion.setQuestionUrl(request.getQuestionUrl());
+
+        existingQuestion.setTopics(request.getTopics() == null
+                ? new ArrayList<>() : new ArrayList<>(request.getTopics()));
+        existingQuestion.setPublic(request.isPublicQuestion());
+
+        return QuestionResponse.from(existingQuestion);
     }
 
-    public Question toggleQuestionPrivacy(Long questionId, User user) {
+    @Transactional(readOnly = true)
+    public QuestionRequest getOwnedQuestionForEdit(Long questionId, String email) {
+        return getOwnedQuestionForEdit(questionId, userService.getUserByEmailOrThrow(email));
+    }
+
+    @Transactional(readOnly = true)
+    public QuestionRequest getOwnedQuestionForEdit(Long questionId, User user) {
+        if (user == null) {
+            throw new BusinessException("User cannot be null");
+        }
+        Question question = getQuestionByIdOrThrow(questionId);
+        if (!question.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Question does not belong to the current user");
+        }
+        return QuestionRequest.from(question);
+    }
+
+    public QuestionPrivacyResponse toggleQuestionPrivacy(Long questionId, String email) {
+        return toggleQuestionPrivacy(questionId, userService.getUserByEmailOrThrow(email));
+    }
+
+    public QuestionPrivacyResponse toggleQuestionPrivacy(Long questionId, User user) {
         if (questionId == null) {
             throw new BusinessException("Question ID cannot be null");
         }
@@ -155,7 +209,11 @@ public class QuestionService {
         }
 
         question.setPublic(!question.isPublic());
-        return questionRepository.save(question);
+        return QuestionPrivacyResponse.changedTo(question.isPublic());
+    }
+
+    public void deleteQuestion(Long questionId, String email) {
+        deleteQuestion(questionId, userService.getUserByEmailOrThrow(email));
     }
 
     public void deleteQuestion(Long questionId, User user) {
@@ -209,7 +267,7 @@ public class QuestionService {
         return questionRepository.existsById(questionId);
     }
 
-    private void validateQuestion(Question question) {
+    private void validateQuestion(QuestionRequest question) {
         if (!StringUtils.hasText(question.getTitle())) {
             throw new BusinessException("Question title cannot be null or empty");
         }

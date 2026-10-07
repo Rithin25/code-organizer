@@ -20,7 +20,7 @@ public class TestConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/login", "/register",
-                                "/api/check-username", "/api/set-pending-username",
+                                "/api/check-username",
                                 "/api/search/users", "/home", "/dashboard").permitAll()
                         .anyRequest().authenticated()
                 )

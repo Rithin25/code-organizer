@@ -1,8 +1,12 @@
 package com.codeorganizer.service;
 
+import com.codeorganizer.dto.QuestionRequest;
+import com.codeorganizer.dto.QuestionPrivacyResponse;
+import com.codeorganizer.dto.QuestionResponse;
 import com.codeorganizer.entity.Question;
 import com.codeorganizer.entity.User;
 import com.codeorganizer.exception.AccessDeniedException;
+import com.codeorganizer.exception.ConflictException;
 import com.codeorganizer.exception.BusinessException;
 import com.codeorganizer.exception.ResourceNotFoundException;
 import com.codeorganizer.repository.QuestionRepository;
@@ -71,17 +75,17 @@ class QuestionServiceTest {
     void createQuestion_Success() {
         when(questionRepository.save(any(Question.class))).thenReturn(question);
 
-        Question result = questionService.createQuestion(question, Arrays.asList("Array", "String"), true, user);
+        QuestionResponse result = questionService.createQuestion(requestFrom(question), user);
 
         assertThat(result).isNotNull();
-        assertThat(result.getUser()).isEqualTo(user);
-        assertThat(result.isPublic()).isTrue();
+        assertThat(result.title()).isEqualTo("Test Question");
+        assertThat(result.publicQuestion()).isTrue();
         verify(questionRepository).save(any(Question.class));
     }
 
     @Test
     void createQuestion_NullQuestion_ThrowsException() {
-        assertThatThrownBy(() -> questionService.createQuestion(null, Arrays.asList("Array"), true, user))
+        assertThatThrownBy(() -> questionService.createQuestion(null, user))
                 .isInstanceOf(BusinessException.class)
                 .hasMessage("Question cannot be null");
     }
@@ -90,7 +94,7 @@ class QuestionServiceTest {
     void createQuestion_InvalidTitle_ThrowsException() {
         question.setTitle("");
 
-        assertThatThrownBy(() -> questionService.createQuestion(question, Arrays.asList("Array"), true, user))
+        assertThatThrownBy(() -> questionService.createQuestion(requestFrom(question), user))
                 .isInstanceOf(BusinessException.class)
                 .hasMessage("Question title cannot be null or empty");
     }
@@ -99,7 +103,7 @@ class QuestionServiceTest {
     void createQuestion_InvalidDifficulty_ThrowsException() {
         question.setDifficulty(6);
 
-        assertThatThrownBy(() -> questionService.createQuestion(question, Arrays.asList("Array"), true, user))
+        assertThatThrownBy(() -> questionService.createQuestion(requestFrom(question), user))
                 .isInstanceOf(BusinessException.class)
                 .hasMessage("Question difficulty must be between 1 and 5");
     }
@@ -107,19 +111,19 @@ class QuestionServiceTest {
     @Test
     void updateQuestion_Success() {
         when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
-        when(questionRepository.save(any(Question.class))).thenReturn(question);
+        QuestionRequest request = requestFrom(question);
+        request.setTitle("Updated Question");
+        request.setDifficulty(3);
+        request.setQuestionUrl("https://updated.com");
+        request.setTopics(Arrays.asList("Tree"));
+        request.setPublicQuestion(false);
 
-        Question updatedQuestion = new Question();
-        updatedQuestion.setTitle("Updated Question");
-        updatedQuestion.setDifficulty(3);
-        updatedQuestion.setQuestionUrl("https://updated.com");
+        QuestionResponse result = questionService.updateQuestion(1L, request, user);
 
-        Question result = questionService.updateQuestion(1L, updatedQuestion, Arrays.asList("Tree"), false, user);
-
-        assertThat(result.getTitle()).isEqualTo("Updated Question");
-        assertThat(result.getDifficulty()).isEqualTo(3);
-        assertThat(result.isPublic()).isFalse();
-        verify(questionRepository).save(any(Question.class));
+        assertThat(result.title()).isEqualTo("Updated Question");
+        assertThat(result.difficulty()).isEqualTo(3);
+        assertThat(result.publicQuestion()).isFalse();
+        verify(questionRepository, never()).save(any());
     }
 
     @Test
@@ -130,13 +134,30 @@ class QuestionServiceTest {
 
         when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
 
-        Question updatedQuestion = new Question();
-        updatedQuestion.setTitle("Updated Question");
-        updatedQuestion.setDifficulty(3);
+        QuestionRequest request = requestFrom(question);
+        request.setTitle("Updated Question");
+        request.setDifficulty(3);
 
-        assertThatThrownBy(() -> questionService.updateQuestion(1L, updatedQuestion, Arrays.asList("Tree"), false, user))
+        assertThatThrownBy(() -> questionService.updateQuestion(1L, request, user))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Access denied: Question does not belong to the user");
+    }
+
+    @Test
+    void updateQuestion_StaleFormVersion_ThrowsConflict() {
+        question.setVersion(2L);
+        when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
+
+        QuestionRequest request = requestFrom(question);
+        request.setVersion(1L);
+        request.setTitle("Updated Question");
+        request.setDifficulty(3);
+
+        assertThatThrownBy(() -> questionService.updateQuestion(1L, request, user))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("changed by another request");
+
+        verify(questionRepository, never()).save(any());
     }
 
     @Test
@@ -164,12 +185,10 @@ class QuestionServiceTest {
     @Test
     void toggleQuestionPrivacy_Success() {
         when(questionRepository.findById(1L)).thenReturn(Optional.of(question));
-        when(questionRepository.save(any(Question.class))).thenReturn(question);
+        QuestionPrivacyResponse result = questionService.toggleQuestionPrivacy(1L, user);
 
-        Question result = questionService.toggleQuestionPrivacy(1L, user);
-
-        assertThat(result.isPublic()).isFalse(); // was true, now false
-        verify(questionRepository).save(question);
+        assertThat(result.newPrivacy()).isFalse(); // was true, now false
+        verify(questionRepository, never()).save(any());
     }
 
     @Test
@@ -199,5 +218,10 @@ class QuestionServiceTest {
         boolean result = questionService.isOwner(1L, differentUser);
 
         assertThat(result).isFalse();
+    }
+    private QuestionRequest requestFrom(Question source) {
+        QuestionRequest request = QuestionRequest.from(source);
+        request.setVersion(source.getVersion());
+        return request;
     }
 }

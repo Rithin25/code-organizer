@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 class UserRepositoryTest {
@@ -93,5 +94,34 @@ class UserRepositoryTest {
         List<User> found = userRepository.searchUsers("notfound", PageRequest.of(0, 10));
 
         assertThat(found).isEmpty();
+    }
+
+    @Test
+    void duplicateEmail_IsRejectedByDatabase() {
+        User duplicate = new User();
+        duplicate.setEmail("TEST1@EXAMPLE.COM");
+        duplicate.setUsername("differentuser");
+
+        assertThatThrownBy(() -> entityManager.persistAndFlush(duplicate))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void usernameUniqueness_IsCaseInsensitiveAtDatabaseBoundary() {
+        User duplicate = new User();
+        duplicate.setEmail("different@example.com");
+        duplicate.setUsername("TESTUSER1");
+
+        assertThatThrownBy(() -> entityManager.persistAndFlush(duplicate))
+                .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void nullEmail_IsRejectedByDatabase() {
+        User invalid = new User();
+        invalid.setUsername("validuser");
+
+        assertThatThrownBy(() -> entityManager.persistAndFlush(invalid))
+                .isInstanceOf(RuntimeException.class);
     }
 }

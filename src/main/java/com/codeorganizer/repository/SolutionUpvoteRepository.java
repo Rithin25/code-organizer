@@ -21,4 +21,8 @@ public interface SolutionUpvoteRepository extends JpaRepository<SolutionUpvote, 
     @Transactional
     @Query("DELETE FROM SolutionUpvote s WHERE s.solution.id = :solutionId AND s.user.id = :userId")
     void deleteBySolutionIdAndUserId(@Param("solutionId") Long solutionId, @Param("userId") Long userId);
+
+    @Modifying
+    @Query("DELETE FROM SolutionUpvote s WHERE s.solution.id = :solutionId")
+    void deleteBySolutionId(@Param("solutionId") Long solutionId);
 }

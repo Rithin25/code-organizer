@@ -1,16 +1,27 @@
 package com.codeorganizer.controller;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import com.codeorganizer.dto.RegistrationRequest;
+import com.codeorganizer.exception.BusinessException;
+import com.codeorganizer.exception.ConflictException;
+import com.codeorganizer.service.UserService;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import jakarta.validation.Valid;
 
 @Controller
 public class MainController {
+
+    private final UserService userService;
+
+    public MainController(UserService userService) {
+        this.userService = userService;
+    }
 
     @GetMapping("/")
     public String index() {
@@ -18,30 +29,53 @@ public class MainController {
     }
 
     @GetMapping("/login")
-    public String loginPage(@RequestParam(value = "error", required = false) String error, Model model, HttpServletRequest request) {
-        HttpSession session = request.getSession(true);
-        session.setAttribute("redirect_uri", "/login");
+    public String loginPage(@RequestParam(value = "error", required = false) String error, Model model) {
         if (error != null) {
-            if (error.equals("not_registered")) {
-                model.addAttribute("errorMsg", "This Google account is not registered. Please sign up.");
-            } else {
-                model.addAttribute("errorMsg", "Unknown error occurred.");
-            }
+            model.addAttribute("errorMsg", "Google authentication failed. Please try again.");
         }
         return "login";
     }
 
     @GetMapping("/register")
-    public String registerPage(@RequestParam(value = "error", required = false) String error, Model model, HttpServletRequest request) {
-        request.getSession().setAttribute("redirect_uri", "/register");
-        if (error != null) {
-            if (error.equals("already_registered")) {
-                model.addAttribute("errorMsg", "This Google account is already registered.");
-            } else {
-                model.addAttribute("errorMsg", "Unknown error occurred.");
-            }
+    public String registerPage(OAuth2AuthenticationToken token, Model model) {
+        if (token == null) {
+            return "redirect:/oauth2/authorization/google";
         }
+
+        String email = token.getPrincipal().getAttribute("email");
+        if (userService.isEmailRegistered(email)) {
+            return "redirect:/home";
+        }
+
+        model.addAttribute("email", email);
+        model.addAttribute("registration", new RegistrationRequest());
         return "register";
+    }
+
+    @PostMapping("/register")
+    public String completeRegistration(@Valid @ModelAttribute("registration") RegistrationRequest request,
+                                       BindingResult bindingResult,
+                                       OAuth2AuthenticationToken token,
+                                       Model model) {
+        String email = token.getPrincipal().getAttribute("email");
+
+        if (userService.isEmailRegistered(email)) {
+            return "redirect:/home";
+        }
+
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("email", email);
+            return "register";
+        }
+
+        try {
+            userService.createUser(email, request.getUsername());
+            return "redirect:/home";
+        } catch (BusinessException | ConflictException ex) {
+            model.addAttribute("email", email);
+            model.addAttribute("errorMsg", ex.getMessage());
+            return "register";
+        }
     }
 
     @GetMapping("/home")

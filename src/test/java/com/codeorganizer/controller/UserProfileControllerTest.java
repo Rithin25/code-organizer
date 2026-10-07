@@ -1,5 +1,7 @@
 package com.codeorganizer.controller;
 
+import com.codeorganizer.dto.QuestionResponse;
+import com.codeorganizer.dto.UserProfileResponse;
 import com.codeorganizer.entity.Question;
 import com.codeorganizer.entity.User;
 import com.codeorganizer.service.QuestionService;
@@ -38,8 +40,8 @@ class UserProfileControllerTest {
     private QuestionService questionService;
 
     private User currentUser;
-    private User profileUser;
-    private List<Question> questions;
+    private UserProfileResponse profileUser;
+    private List<QuestionResponse> questions;
 
     @BeforeEach
     void setUp() {
@@ -48,10 +50,11 @@ class UserProfileControllerTest {
         currentUser.setEmail("test@example.com");
         currentUser.setUsername("testuser");
 
-        profileUser = new User();
-        profileUser.setId(2L);
-        profileUser.setEmail("profile@example.com");
-        profileUser.setUsername("profileuser");
+        User profileEntity = new User();
+        profileEntity.setId(2L);
+        profileEntity.setEmail("profile@example.com");
+        profileEntity.setUsername("profileuser");
+        profileUser = UserProfileResponse.from(profileEntity);
 
         Question q1 = new Question();
         q1.setId(1L);
@@ -60,14 +63,15 @@ class UserProfileControllerTest {
         q1.setTopics(Arrays.asList("Array", "String"));
         q1.setPublic(true);
 
-        questions = Arrays.asList(q1);
+        questions = Arrays.asList(QuestionResponse.from(q1));
     }
 
     @Test
     void viewUserProfile_Success() throws Exception {
-        when(userService.getUserByEmailOrThrow("test@example.com")).thenReturn(currentUser);
-        when(userService.getUserByUsernameOrThrow("profileuser")).thenReturn(profileUser);
-        when(questionService.getPublicQuestionsByUser(profileUser)).thenReturn(questions);
+        when(userService.getProfileByEmail("test@example.com"))
+                .thenReturn(UserProfileResponse.from(currentUser));
+        when(userService.getProfileByUsername("profileuser")).thenReturn(profileUser);
+        when(questionService.getPublicQuestionResponsesByUserId(2L)).thenReturn(questions);
 
         mockMvc.perform(get("/users/profileuser")
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "test@example.com"))))
@@ -80,9 +84,10 @@ class UserProfileControllerTest {
 
     @Test
     void viewUserProfile_WithFilters() throws Exception {
-        when(userService.getUserByEmailOrThrow("test@example.com")).thenReturn(currentUser);
-        when(userService.getUserByUsernameOrThrow("profileuser")).thenReturn(profileUser);
-        when(questionService.getPublicQuestionsByUser(profileUser)).thenReturn(questions);
+        when(userService.getProfileByEmail("test@example.com"))
+                .thenReturn(UserProfileResponse.from(currentUser));
+        when(userService.getProfileByUsername("profileuser")).thenReturn(profileUser);
+        when(questionService.getPublicQuestionResponsesByUserId(2L)).thenReturn(questions);
 
         mockMvc.perform(get("/users/profileuser")
                         .param("search", "test")

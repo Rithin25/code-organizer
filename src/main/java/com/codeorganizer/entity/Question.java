@@ -6,14 +6,27 @@ import java.util.List;
 
 @Entity
 @Data
+@Table(name = "question", indexes = {
+        @Index(name = "idx_questions_user_id", columnList = "user_id"),
+        @Index(name = "idx_questions_is_public", columnList = "is_public"),
+        @Index(name = "idx_questions_user_public", columnList = "user_id,is_public"),
+        @Index(name = "idx_questions_difficulty", columnList = "difficulty")
+})
 public class Question {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
     private String title;
-    private Integer difficulty; // Changed from int to Integer to allow null values
+
+    @Column(nullable = false)
+    private Integer difficulty;
+
     private boolean isPublic;
+
+    @Version
+    private Long version;
 
     @Column(length = 1000)
     private String questionUrl; // URL to the original question (e.g., LeetCode, HackerRank)
@@ -23,16 +36,14 @@ public class Question {
     @Column(name = "topic")
     private List<String> topics; // List of topics like "Array", "String", etc.
 
-    // REVERTED: Using proper foreign key relationship
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
     @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    @JoinColumn(name = "solution_id")
+    @JoinColumn(name = "solution_id", unique = true)
     private Solution solution;
 
-    // Explicit getter and setter methods to fix Spring binding issue
     public boolean isPublic() {
         return isPublic;
     }
@@ -41,7 +52,6 @@ public class Question {
         this.isPublic = isPublic;
     }
 
-    // Alternative getter for Spring form binding compatibility
     public boolean getIsPublic() {
         return isPublic;
     }
@@ -80,7 +90,6 @@ public class Question {
                 ", isPublic=" + isPublic +
                 ", questionUrl='" + questionUrl + '\'' +
                 ", userId=" + (user != null ? user.getId() : null) +
-                // Don't include solution to avoid circular reference
                 '}';
     }
 }

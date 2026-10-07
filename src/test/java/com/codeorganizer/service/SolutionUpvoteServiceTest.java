@@ -3,6 +3,8 @@ package com.codeorganizer.service;
 import com.codeorganizer.entity.Solution;
 import com.codeorganizer.entity.SolutionUpvote;
 import com.codeorganizer.entity.User;
+import com.codeorganizer.entity.Question;
+import com.codeorganizer.messaging.ActivityEventType;
 import com.codeorganizer.repository.SolutionRepository;
 import com.codeorganizer.repository.SolutionUpvoteRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,10 +29,14 @@ class SolutionUpvoteServiceTest {
     @Mock
     private SolutionRepository solutionRepository;
 
+    @Mock
+    private ActivityOutboxService activityOutboxService;
+
     @InjectMocks
     private SolutionUpvoteService upvoteService;
 
     private User user;
+    private User solutionOwner;
     private Solution solution;
     private SolutionUpvote upvote;
 
@@ -40,8 +46,17 @@ class SolutionUpvoteServiceTest {
         user.setId(1L);
         user.setUsername("testuser");
 
+        solutionOwner = new User();
+        solutionOwner.setId(2L);
+        solutionOwner.setUsername("owner");
+
         solution = new Solution();
         solution.setId(1L);
+        solution.setUser(solutionOwner);
+        Question question = new Question();
+        question.setId(10L);
+        question.setTitle("Two Sum");
+        solution.setQuestion(question);
 
         upvote = new SolutionUpvote();
         upvote.setId(1L);
@@ -53,12 +68,15 @@ class SolutionUpvoteServiceTest {
     void toggleUpvote_AddUpvote_Success() {
         when(solutionRepository.findById(1L)).thenReturn(Optional.of(solution));
         when(upvoteRepository.findBySolutionIdAndUserId(1L, 1L)).thenReturn(Optional.empty());
-        when(upvoteRepository.save(any(SolutionUpvote.class))).thenReturn(upvote);
+        when(upvoteRepository.saveAndFlush(any(SolutionUpvote.class))).thenReturn(upvote);
 
         boolean result = upvoteService.toggleUpvote(1L, user);
 
         assertThat(result).isTrue();
-        verify(upvoteRepository).save(any(SolutionUpvote.class));
+        verify(upvoteRepository).saveAndFlush(any(SolutionUpvote.class));
+        verify(activityOutboxService).enqueue(
+                solutionOwner, user, ActivityEventType.SOLUTION_UPVOTED,
+                solution.getQuestion(), solution, null, null);
     }
 
     @Test
@@ -70,6 +88,7 @@ class SolutionUpvoteServiceTest {
 
         assertThat(result).isFalse();
         verify(upvoteRepository).deleteBySolutionIdAndUserId(1L, 1L);
+        verifyNoInteractions(activityOutboxService);
     }
 
     @Test
@@ -78,7 +97,7 @@ class SolutionUpvoteServiceTest {
 
         assertThatThrownBy(() -> upvoteService.toggleUpvote(999L, user))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessage("Solution not found");
+                .hasMessage("Solution not found with id: '999'");
     }
 
     @Test
@@ -112,11 +131,14 @@ class SolutionUpvoteServiceTest {
     void addUpvote_Success() {
         when(solutionRepository.findById(1L)).thenReturn(Optional.of(solution));
         when(upvoteRepository.findBySolutionIdAndUserId(1L, 1L)).thenReturn(Optional.empty());
-        when(upvoteRepository.save(any(SolutionUpvote.class))).thenReturn(upvote);
+        when(upvoteRepository.saveAndFlush(any(SolutionUpvote.class))).thenReturn(upvote);
 
         upvoteService.addUpvote(1L, user);
 
-        verify(upvoteRepository).save(any(SolutionUpvote.class));
+        verify(upvoteRepository).saveAndFlush(any(SolutionUpvote.class));
+        verify(activityOutboxService).enqueue(
+                solutionOwner, user, ActivityEventType.SOLUTION_UPVOTED,
+                solution.getQuestion(), solution, null, null);
     }
 
     @Test

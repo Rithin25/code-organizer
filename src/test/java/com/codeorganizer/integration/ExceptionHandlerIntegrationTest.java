@@ -1,6 +1,8 @@
 package com.codeorganizer.integration;
 
 import com.codeorganizer.entity.User;
+import com.codeorganizer.entity.Question;
+import com.codeorganizer.repository.QuestionRepository;
 import com.codeorganizer.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,9 @@ class ExceptionHandlerIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private QuestionRepository questionRepository;
+
     private User testUser;
 
     @BeforeEach
@@ -56,8 +61,27 @@ class ExceptionHandlerIntegrationTest {
     }
 
     @Test
-    void accessDenied_Exception_IntegrationTest() throws Exception {
-        // Test a scenario that would actually result in a 404
+    void privateQuestionReadByAnotherUser_ReturnsForbidden() throws Exception {
+        Question privateQuestion = new Question();
+        privateQuestion.setTitle("Private question");
+        privateQuestion.setDifficulty(2);
+        privateQuestion.setPublic(false);
+        privateQuestion.setUser(testUser);
+        privateQuestion = questionRepository.save(privateQuestion);
+
+        User otherUser = new User();
+        otherUser.setEmail("other@example.com");
+        otherUser.setUsername("otheruser");
+        userRepository.save(otherUser);
+
+        mockMvc.perform(get("/solution/{id}", privateQuestion.getId())
+                        .with(oauth2Login().attributes(attrs -> attrs.put("email", "other@example.com"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Access Denied"));
+    }
+
+    @Test
+    void unknownEndpoint_ReturnsNotFound() throws Exception {
         mockMvc.perform(get("/nonexistent-endpoint")
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "test@example.com"))))
                 .andExpect(status().isNotFound());

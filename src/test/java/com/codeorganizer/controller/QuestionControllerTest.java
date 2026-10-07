@@ -1,6 +1,10 @@
 package com.codeorganizer.controller;
 
 import com.codeorganizer.config.TestConfig;
+import com.codeorganizer.dto.QuestionPrivacyResponse;
+import com.codeorganizer.dto.QuestionRequest;
+import com.codeorganizer.dto.QuestionResponse;
+import com.codeorganizer.dto.UserProfileResponse;
 import com.codeorganizer.entity.Question;
 import com.codeorganizer.entity.User;
 import com.codeorganizer.service.QuestionService;
@@ -37,6 +41,7 @@ class QuestionControllerTest {
     private UserService userService;
 
     private User user;
+    private UserProfileResponse userProfile;
     private Question question;
 
     @BeforeEach
@@ -45,6 +50,7 @@ class QuestionControllerTest {
         user.setId(1L);
         user.setEmail("test@example.com");
         user.setUsername("testuser");
+        userProfile = UserProfileResponse.from(user);
 
         question = new Question();
         question.setId(1L);
@@ -56,9 +62,9 @@ class QuestionControllerTest {
 
     @Test
     void listQuestions_Success() throws Exception {
-        when(userService.getUserByEmailOrThrow("test@example.com")).thenReturn(user);
-        when(questionService.getQuestionsByUserWithFilters(eq(user), any(), any(), any()))
-                .thenReturn(Collections.singletonList(question));
+        when(userService.getProfileByEmail("test@example.com")).thenReturn(userProfile);
+        when(questionService.getQuestionResponsesByUserWithFilters(eq("test@example.com"), any(), any(), any()))
+                .thenReturn(Collections.singletonList(QuestionResponse.from(question)));
 
         mockMvc.perform(get("/questions")
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "test@example.com"))))
@@ -70,7 +76,7 @@ class QuestionControllerTest {
 
     @Test
     void showCreateForm_Success() throws Exception {
-        when(userService.getUserByEmailOrThrow("test@example.com")).thenReturn(user);
+        when(userService.getProfileByEmail("test@example.com")).thenReturn(userProfile);
 
         mockMvc.perform(get("/questions/new")
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "test@example.com"))))
@@ -82,28 +88,44 @@ class QuestionControllerTest {
 
     @Test
     void saveQuestion_Success() throws Exception {
-        when(userService.findByEmail("test@example.com")).thenReturn(Optional.of(user));
-        when(questionService.createQuestion(any(Question.class), any(), eq(true), eq(user)))
-                .thenReturn(question);
+        when(userService.getProfileByEmail("test@example.com")).thenReturn(userProfile);
+        when(questionService.createQuestion(any(QuestionRequest.class), eq("test@example.com")))
+                .thenReturn(QuestionResponse.from(question));
 
         mockMvc.perform(post("/questions")
                         .param("title", "New Question")
                         .param("difficulty", "2")
                         .param("questionUrl", "https://example.com")
                         .param("topics", "Array", "String")
-                        .param("public", "true")
+                        .param("publicQuestion", "true")
                         .with(csrf())
                         .with(oauth2Login().attributes(attrs -> attrs.put("email", "test@example.com"))))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/questions"));
 
-        verify(questionService).createQuestion(any(Question.class), eq(Arrays.asList("Array", "String")), eq(true), eq(user));
+        verify(questionService).createQuestion(any(QuestionRequest.class), eq("test@example.com"));
+    }
+
+    @Test
+    void saveQuestion_InvalidInput_ShowsFieldErrors() throws Exception {
+        when(userService.getProfileByEmail("test@example.com")).thenReturn(userProfile);
+
+        mockMvc.perform(post("/questions")
+                        .param("title", " ")
+                        .param("difficulty", "9")
+                        .with(csrf())
+                        .with(oauth2Login().attributes(attrs -> attrs.put("email", "test@example.com"))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("question-form"))
+                .andExpect(model().attributeHasFieldErrors("question", "title", "difficulty"));
+
+        verify(questionService, never()).createQuestion(any(QuestionRequest.class), anyString());
     }
 
     @Test
     void deleteQuestion_Success() throws Exception {
-        when(userService.getUserByEmailOrThrow("test@example.com")).thenReturn(user);
-        doNothing().when(questionService).deleteQuestion(1L, user);
+        when(userService.getProfileByEmail("test@example.com")).thenReturn(userProfile);
+        doNothing().when(questionService).deleteQuestion(1L, "test@example.com");
 
         mockMvc.perform(post("/questions/1/delete")
                         .with(csrf())
@@ -111,14 +133,14 @@ class QuestionControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/questions"));
 
-        verify(questionService).deleteQuestion(1L, user);
+        verify(questionService).deleteQuestion(1L, "test@example.com");
     }
 
     @Test
     void togglePrivacy_Success() throws Exception {
-        when(userService.getUserByEmailOrThrow("test@example.com")).thenReturn(user);
-        question.setPublic(false);
-        when(questionService.toggleQuestionPrivacy(1L, user)).thenReturn(question);
+        when(userService.getProfileByEmail("test@example.com")).thenReturn(userProfile);
+        when(questionService.toggleQuestionPrivacy(1L, "test@example.com"))
+                .thenReturn(QuestionPrivacyResponse.changedTo(false));
 
         mockMvc.perform(post("/questions/1/togglePrivacy")
                         .with(csrf())
