@@ -20,6 +20,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsernameIgnoreCase(String username);
 
     @Query("SELECT u FROM User u WHERE " +
-            "LOWER(u.username) LIKE LOWER(CONCAT('%', :query, '%'))")
+            "LOWER(u.username) LIKE LOWER(CONCAT('%', :query, '%')) " +
+            "ORDER BY LOWER(u.username), u.id")
     List<User> searchUsers(@Param("query") String query, Pageable pageable);
 }

@@ -10,13 +10,18 @@ import com.codeorganizer.service.NotificationService;
 import com.codeorganizer.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
 
 @RestController
 @RequestMapping("/api/notifications")
@@ -52,6 +57,18 @@ public class NotificationController {
                                            OAuth2AuthenticationToken token) {
         UserProfileResponse currentUser = currentUser(token);
         return notificationService.markAsRead(notificationId, currentUser.id());
+    }
+
+    @PostMapping("/{notificationId}/open")
+    public ResponseEntity<Void> openNotification(@PathVariable Long notificationId,
+                                                 OAuth2AuthenticationToken token) {
+        UserProfileResponse currentUser = currentUser(token);
+        NotificationResponse notification = notificationService.markAsRead(notificationId, currentUser.id());
+        String target = notification.targetUrl();
+        if (target == null || !target.matches("/solution/[0-9]+")) {
+            target = "/questions";
+        }
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(target)).build();
     }
 
     @PatchMapping("/read-all")

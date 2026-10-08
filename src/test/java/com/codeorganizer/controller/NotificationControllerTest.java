@@ -25,8 +25,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 @WebMvcTest(NotificationController.class)
 class NotificationControllerTest {
@@ -102,6 +104,35 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.read").value(true));
 
         verify(notificationService).markAsRead(10L, 1L);
+    }
+
+    @Test
+    void openNotification_MarksReadAndRedirectsToSolution() throws Exception {
+        when(notificationService.markAsRead(10L, 1L)).thenReturn(notification);
+
+        mockMvc.perform(post("/api/notifications/10/open")
+                        .with(csrf())
+                        .with(oauth2Login().attributes(attributes ->
+                                attributes.put("email", "recipient@example.com"))))
+                .andExpect(status().isSeeOther())
+                .andExpect(redirectedUrl("/solution/20"));
+
+        verify(notificationService).markAsRead(10L, 1L);
+    }
+
+    @Test
+    void openNotification_DoesNotRedirectOutsideTheApp() throws Exception {
+        NotificationResponse unsafeNotification = new NotificationResponse(
+                10L, NotificationType.COMMENT_ADDED, "New comment", "//example.com",
+                true, notification.createdAt(), notification.readAt(), 2L, "actor");
+        when(notificationService.markAsRead(10L, 1L)).thenReturn(unsafeNotification);
+
+        mockMvc.perform(post("/api/notifications/10/open")
+                        .with(csrf())
+                        .with(oauth2Login().attributes(attributes ->
+                                attributes.put("email", "recipient@example.com"))))
+                .andExpect(status().isSeeOther())
+                .andExpect(redirectedUrl("/questions"));
     }
 
     @Test

@@ -18,6 +18,7 @@ import java.util.Collections;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -87,5 +88,21 @@ class UserSearchControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void searchUsers_UsesRequestedPage() throws Exception {
+        when(userService.searchUserResponses(eq("test"), eq(PageRequest.of(2, 5))))
+                .thenReturn(Collections.singletonList(
+                        new UserSearchResponse(3L, "testuser3", "testuser3", null)));
+
+        mockMvc.perform(get("/api/search/users")
+                        .param("q", "test")
+                        .param("page", "2")
+                        .param("limit", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].username").value("testuser3"));
+
+        verify(userService).searchUserResponses("test", PageRequest.of(2, 5));
     }
 }

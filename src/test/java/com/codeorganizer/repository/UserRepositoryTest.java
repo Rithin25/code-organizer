@@ -97,6 +97,14 @@ class UserRepositoryTest {
     }
 
     @Test
+    void searchUsers_UsesStableOrderAcrossPages() {
+        assertThat(userRepository.searchUsers("testuser", PageRequest.of(0, 1)))
+                .extracting(User::getUsername).containsExactly("testuser1");
+        assertThat(userRepository.searchUsers("testuser", PageRequest.of(1, 1)))
+                .extracting(User::getUsername).containsExactly("testuser2");
+    }
+
+    @Test
     void duplicateEmail_IsRejectedByDatabase() {
         User duplicate = new User();
         duplicate.setEmail("TEST1@EXAMPLE.COM");

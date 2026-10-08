@@ -173,6 +173,17 @@
     text-align: center;
 }
 
+.notification-page-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 16px;
+    color: #6c757d;
+    font-size: 0.82rem;
+    text-align: center;
+}
+
 .notification-error {
     color: #842029;
 }

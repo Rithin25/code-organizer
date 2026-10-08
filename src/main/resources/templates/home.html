@@ -428,6 +428,7 @@
     // User Search Manager Class - PROPER IMPLEMENTATION
     class UserSearchManager {
         constructor() {
+            this.pageSize = 5;
             this.searchInput = document.getElementById('userSearchInput');
             this.suggestionsContainer = document.getElementById('userSearchSuggestions');
             this.currentQuery = '';
@@ -435,6 +436,9 @@
             this.selectedIndex = -1;
             this.suggestions = [];
             this.isLoading = false;
+            this.nextPage = 0;
+            this.hasMore = false;
+            this.requestController = null;
 
             this.initializeEventListeners();
         }
@@ -464,6 +468,14 @@
                 }, 200);
             });
 
+            this.suggestionsContainer.addEventListener('scroll', () => {
+                if (this.hasMore && !this.isLoading &&
+                    this.suggestionsContainer.scrollTop + this.suggestionsContainer.clientHeight >=
+                    this.suggestionsContainer.scrollHeight - 80) {
+                    this.searchUsers(this.currentQuery, this.nextPage);
+                }
+            });
+
             // Click outside to close
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('.user-search-container')) {
@@ -480,82 +492,109 @@
                 clearTimeout(this.searchTimeout);
             }
 
+            if (query === this.currentQuery) return;
+            this.requestController?.abort();
+            this.requestController = null;
+            this.isLoading = false;
+            this.currentQuery = query;
+            this.suggestions = [];
+            this.nextPage = 0;
+            this.hasMore = false;
+            this.suggestionsContainer.replaceChildren();
+
             // Reset selection
             this.selectedIndex = -1;
 
             if (query.length < 2) {
                 this.hideSuggestions();
-                this.currentQuery = '';
                 return;
             }
 
             // Debounce the search
             this.searchTimeout = setTimeout(() => {
-                if (query !== this.currentQuery) {
-                    this.currentQuery = query;
-                    this.searchUsers(query);
-                }
+                this.searchUsers(query, 0);
             }, 300);
         }
 
-        async searchUsers(query) {
+        async searchUsers(query, page = 0) {
             if (this.isLoading) return;
 
             this.isLoading = true;
-            this.showLoadingState();
+            const controller = new AbortController();
+            this.requestController = controller;
+            this.showLoadingState(page > 0);
 
             try {
-                const response = await fetch(`/api/search/users?q=${encodeURIComponent(query)}&limit=5`);
+                const response = await fetch(`/api/search/users?q=${encodeURIComponent(query)}&page=${page}&limit=${this.pageSize}`, {
+                    signal: controller.signal
+                });
 
                 if (!response.ok) {
                     throw new Error('Search request failed');
                 }
 
                 const users = await response.json();
-                this.displaySuggestions(users);
+                if (query !== this.currentQuery || controller.signal.aborted) return;
+                this.nextPage = page + 1;
+                this.hasMore = users.length === this.pageSize;
+                this.displaySuggestions(users, page > 0);
+                if (this.hasMore && this.suggestionsContainer.scrollHeight <= this.suggestionsContainer.clientHeight) {
+                    requestAnimationFrame(() => this.searchUsers(this.currentQuery, this.nextPage));
+                }
             } catch (error) {
+                if (controller.signal.aborted || query !== this.currentQuery) return;
                 console.error('User search error:', error);
+                this.hasMore = false;
                 this.showErrorState();
             } finally {
-                this.isLoading = false;
+                if (this.requestController === controller) {
+                    this.isLoading = false;
+                    this.requestController = null;
+                }
             }
         }
 
-        showLoadingState() {
-            this.suggestionsContainer.innerHTML = `
-                <div class="search-loading p-3 text-center">
-                    <i class="fas fa-spinner fa-spin"></i> Searching users...
-                </div>
-            `;
+        showLoadingState(append = false) {
+            this.suggestionsContainer.querySelector('.search-loading, .search-page-error')?.remove();
+            const status = document.createElement('div');
+            status.className = 'search-loading p-3 text-center';
+            status.textContent = append ? 'Loading more users…' : 'Searching users…';
+            if (!append) this.suggestionsContainer.replaceChildren();
+            this.suggestionsContainer.append(status);
             this.showSuggestions();
         }
 
         showErrorState() {
-            this.suggestionsContainer.innerHTML = `
-                <div class="no-results p-3 text-center text-muted">
-                    <i class="fas fa-exclamation-triangle"></i> Error searching users. Please try again.
-                </div>
-            `;
+            this.suggestionsContainer.querySelector('.search-loading')?.remove();
+            const status = document.createElement('button');
+            status.type = 'button';
+            status.className = 'search-page-error btn btn-link w-100';
+            status.textContent = 'Error searching users. Click to retry.';
+            status.addEventListener('click', () => this.searchUsers(this.currentQuery, this.nextPage));
+            this.suggestionsContainer.append(status);
             this.showSuggestions();
         }
 
-        displaySuggestions(users) {
-            this.suggestions = users;
+        displaySuggestions(users, append = false) {
+            this.suggestionsContainer.querySelector('.search-loading, .search-page-error')?.remove();
+            const knownIds = new Set(this.suggestions.map(user => user.id));
+            const newUsers = users.filter(user => !knownIds.has(user.id));
+            const startIndex = this.suggestions.length;
+            this.suggestions.push(...newUsers);
 
-            if (users.length === 0) {
-                this.suggestionsContainer.innerHTML = `
-                    <div class="no-results p-3 text-center text-muted">
-                        <i class="fas fa-user-slash"></i> No users found matching "${this.currentQuery}"
-                    </div>
-                `;
+            if (!append && users.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'no-results p-3 text-center text-muted';
+                empty.textContent = `No users found matching "${this.currentQuery}"`;
+                this.suggestionsContainer.replaceChildren(empty);
             } else {
-                const suggestionsHTML = users.map((user, index) => {
+                const suggestionsHTML = newUsers.map((user, index) => {
                     const initials = user.displayName ?
                         user.displayName.split(' ').map(n => n[0]).join('').toUpperCase() :
                         user.username.substring(0, 2).toUpperCase();
 
                     return `
-                        <div class="user-suggestion p-3 border-bottom" data-index="${index}" data-user-id="${user.id}" data-username="${user.username}">
+                        <div class="user-suggestion p-3 border-bottom" data-index="${startIndex + index}" data-user-id="${user.id}" data-username="${user.username}">
                             <div class="d-flex align-items-center">
                                 <div class="user-avatar me-3">
                                     ${user.avatarUrl ?
@@ -575,10 +614,12 @@
                     `;
                 }).join('');
 
-                this.suggestionsContainer.innerHTML = suggestionsHTML;
+                if (!append) this.suggestionsContainer.replaceChildren();
+                this.suggestionsContainer.insertAdjacentHTML('beforeend', suggestionsHTML);
 
                 // Add click listeners to suggestions
-                this.suggestionsContainer.querySelectorAll('.user-suggestion').forEach(suggestion => {
+                this.suggestionsContainer.querySelectorAll('.user-suggestion:not([data-click-bound])').forEach(suggestion => {
+                    suggestion.dataset.clickBound = 'true';
                     suggestion.addEventListener('click', (e) => {
                         this.selectUser(suggestion);
                     });

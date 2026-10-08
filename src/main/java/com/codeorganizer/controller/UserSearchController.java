@@ -23,9 +23,10 @@ public class UserSearchController {
     @GetMapping("/search/users")
     public List<UserSearchResponse> searchUsers(
             @RequestParam("q") String query,
+            @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int limit) {
 
-        Pageable pageable = PageRequest.of(0, limit);
+        Pageable pageable = PageRequest.of(page, limit);
         return userService.searchUserResponses(query, pageable);
     }
 
